@@ -1,0 +1,11 @@
+# Godot
+.godot/
+*.tmp
+export_credentials.cfg
+
+# Builds (l'exe est publié dans les Releases GitHub)
+build/
+
+# Outils locaux de l'éditeur IA
+.claude/
+skills-lock.json

@@ -1,0 +1,372 @@
+{
+ "chars": {
+  "chevalier": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "idle": 2,
+    "atk": 3
+   }
+  },
+  "orc": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "loup": {
+   "size": 54,
+   "feet": 12.4,
+   "anims": {
+    "walk": 4,
+    "atk": 2
+   }
+  },
+  "paysan": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "idle": 2,
+    "atk": 3
+   }
+  },
+  "archer": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "idle": 2,
+    "shoot": 3
+   }
+  },
+  "mage": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "idle": 2,
+    "shoot": 3
+   }
+  },
+  "heros": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "idle": 2,
+    "atk": 3
+   }
+  },
+  "gobelin": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "ogre": {
+   "size": 68,
+   "feet": 21.0,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "chaman": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "shoot": 3
+   }
+  },
+  "bombardier": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "archer_gob": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "shoot": 3
+   }
+  },
+  "bouclier": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "alpha_loup": {
+   "size": 88,
+   "feet": 21.0,
+   "anims": {
+    "walk": 4,
+    "atk": 2
+   }
+  },
+  "roi_gobelin": {
+   "size": 88,
+   "feet": 24.7,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "chef_orc": {
+   "size": 88,
+   "feet": 24.7,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "titan": {
+   "size": 104,
+   "feet": 30.9,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "sorcier": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "idle": 2,
+    "shoot": 3
+   }
+  }
+ },
+ "villager": {
+  "size": 28,
+  "feet": 7.8
+ },
+ "town": {
+  "paths": [
+   [
+    [
+     180.0,
+     263.4
+    ],
+    [
+     1120.0,
+     263.4
+    ]
+   ],
+   [
+    [
+     640,
+     557.5
+    ],
+    [
+     640,
+     229.4
+    ]
+   ],
+   [
+    [
+     520.0,
+     416.1
+    ],
+    [
+     760.0,
+     416.1
+    ],
+    [
+     760.0,
+     334.1
+    ],
+    [
+     520.0,
+     334.1
+    ]
+   ],
+   [
+    [
+     296.0,
+     390.7
+    ],
+    [
+     592.0,
+     390.7
+    ]
+   ],
+   [
+    [
+     1120.0,
+     263.4
+    ],
+    [
+     180.0,
+     263.4
+    ]
+   ]
+  ],
+  "smoke": [
+   320.0,
+   334.1
+  ]
+ },
+ "models": {
+  "paysan": {
+   "kind": "humanoid",
+   "scale": 1.0
+  },
+  "chevalier": {
+   "kind": "humanoid",
+   "scale": 1.0
+  },
+  "archer": {
+   "kind": "humanoid",
+   "scale": 1.0
+  },
+  "mage": {
+   "kind": "humanoid",
+   "scale": 1.0
+  },
+  "heros": {
+   "kind": "humanoid",
+   "scale": 1.08
+  },
+  "sorcier": {
+   "kind": "humanoid",
+   "scale": 1.06
+  },
+  "gobelin": {
+   "kind": "humanoid",
+   "scale": 0.82
+  },
+  "orc": {
+   "kind": "humanoid",
+   "scale": 1.12
+  },
+  "ogre": {
+   "kind": "humanoid",
+   "scale": 1.4
+  },
+  "chaman": {
+   "kind": "humanoid",
+   "scale": 0.85
+  },
+  "bombardier": {
+   "kind": "humanoid",
+   "scale": 0.82
+  },
+  "archer_gob": {
+   "kind": "humanoid",
+   "scale": 0.82
+  },
+  "bouclier": {
+   "kind": "humanoid",
+   "scale": 1.1
+  },
+  "roi_gobelin": {
+   "kind": "humanoid",
+   "scale": 1.45
+  },
+  "chef_orc": {
+   "kind": "humanoid",
+   "scale": 1.55
+  },
+  "titan": {
+   "kind": "humanoid",
+   "scale": 1.85
+  },
+  "loup": {
+   "kind": "wolf",
+   "scale": 1.0
+  },
+  "alpha_loup": {
+   "kind": "wolf",
+   "scale": 1.7
+  },
+  "villager": {
+   "kind": "humanoid",
+   "scale": 0.9
+  }
+ },
+ "town3d": {
+  "paths": [
+   [
+    [
+     -11.5,
+     2.4
+    ],
+    [
+     12.0,
+     2.4
+    ]
+   ],
+   [
+    [
+     0,
+     -8.0
+    ],
+    [
+     0,
+     3.6
+    ]
+   ],
+   [
+    [
+     -3.0,
+     -3.0
+    ],
+    [
+     3.0,
+     -3.0
+    ],
+    [
+     3.0,
+     -0.1
+    ],
+    [
+     -3.0,
+     -0.1
+    ]
+   ],
+   [
+    [
+     -8.6,
+     -2.1
+    ],
+    [
+     -1.2,
+     -2.1
+    ]
+   ],
+   [
+    [
+     12.0,
+     2.4
+    ],
+    [
+     -11.5,
+     2.4
+    ]
+   ]
+  ],
+  "smoke": [
+   -8.0,
+   -3.4,
+   3.3
+  ],
+  "camera": {
+   "tilt": 45,
+   "ortho": 32.0,
+   "target": [
+    0,
+    1.6,
+    0
+   ]
+  }
+ }
+}
