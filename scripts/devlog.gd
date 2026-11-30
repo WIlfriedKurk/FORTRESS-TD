@@ -1,9 +1,12 @@
 class_name Devlog
 ## Version history shown on the title screen, plus the features planned in the design doc.
 
-const VERSION := "0.12"
+const VERSION := "0.13"
 
 const VERSIONS := [
+	{"v": "0.13", "title": "Mises à jour", "items": [
+		"Au lancement, le jeu vérifie s'il existe une nouvelle version sur GitHub",
+		"Si oui : fenêtre « MISE À JOUR » sur l'accueil avec un bouton Télécharger (la sauvegarde est conservée)"]},
 	{"v": "0.12", "title": "Invocations et inventaire", "items": [
 		"Perles x10 ou toutes d'un coup, packs gratuits tous d'un coup, avec récap de l'invocation",
 		"Espace passe l'animation d'invocation",

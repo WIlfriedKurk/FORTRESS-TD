@@ -99,10 +99,16 @@ func _ready() -> void:
 	GS.save_enabled = real_game
 	Records.enabled = real_game
 	Records.load_records()
+	if real_game and not Updater.done:
+		updater = Updater.new()
+		add_child(updater)
 	GS.changed.connect(_refresh_hud)
 	GS.changed.connect(func(): save_dirty = true)
 	GS.game_over.connect(_on_game_over)
 	show_screen("title")
+
+
+var updater: Updater
 
 
 func _build_hud() -> void:

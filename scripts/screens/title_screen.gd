@@ -71,6 +71,61 @@ func _ready() -> void:
 	var quit := UI.button("Quitter", func(): get_tree().quit(), UI.PANEL_LIGHT, 18)
 	quit.custom_minimum_size = Vector2(300, 46)
 	menu.add_child(quit)
+	# New version on GitHub: banner + one popup per launch.
+	if Updater.done:
+		_show_update.call_deferred()
+	elif main.updater:
+		main.updater.checked.connect(_show_update)
+
+
+func _show_update() -> void:
+	if not Updater.available or not is_inside_tree():
+		return
+	var banner := UI.panel(UI.PANEL_DARK, UI.ACCENT, 10)
+	banner.position = Vector2(930, 20)
+	var h := UI.hbox(10)
+	banner.add_child(h)
+	h.add_child(UI.label("Version %s disponible !" % Updater.latest, 16, UI.ACCENT))
+	var b := UI.button("Télécharger", _download, UI.GOOD, 15)
+	b.tooltip_text = "Ouvre le téléchargement de la nouvelle version dans ton navigateur."
+	h.add_child(b)
+	add_child(banner)
+	if not Updater.asked:
+		Updater.asked = true
+		_ask_update()
+
+
+func _ask_update() -> void:
+	var v := UI.vbox(12)
+	v.custom_minimum_size = Vector2(560, 0)
+	v.add_child(UI.label("Une nouvelle version du jeu est sortie : %s (tu as la %s)." % [Updater.latest, Devlog.VERSION], 18, UI.ACCENT))
+	var n := Updater.notes.strip_edges()
+	if n != "":
+		var l := UI.label(n.left(600), 14, UI.TEXT)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 540
+		v.add_child(l)
+	var tip := UI.label("Télécharge le nouvel exe et remplace l'ancien. Ta sauvegarde et tes records sont conservés.", 13, UI.TEXT_DIM)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.custom_minimum_size.x = 540
+	v.add_child(tip)
+	var row := UI.hbox(12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var dl := UI.button("Télécharger", _download, UI.GOOD, 18)
+	dl.custom_minimum_size = Vector2(200, 46)
+	row.add_child(dl)
+	var later := UI.button("Plus tard", main.close_overlay, UI.PANEL_LIGHT, 18)
+	later.custom_minimum_size = Vector2(160, 46)
+	row.add_child(later)
+	v.add_child(row)
+	main.open_overlay("MISE À JOUR", v)
+
+
+func _download() -> void:
+	Sfx.play("click")
+	Updater.open_download()
+	if main.overlay_open:
+		main.close_overlay()
 
 
 ## "HOLD THE" over a huge "FORTRESS": gold gradient with a moving shine, dark outline and drop shadow.
