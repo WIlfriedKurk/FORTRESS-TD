@@ -18,8 +18,16 @@ static func create(name: String, element: String) -> Rig3D:
 	var r := Rig3D.new()
 	r.model = World3D_Kit.load_model("res://assets/models/chars/%s.glb" % name)
 	r.add_child(r.model)
-	r.kind = "wolf" if name in ["loup", "alpha_loup"] else "humanoid"
-	r.base_hips = 0.42 if r.kind == "wolf" else 0.45
+	r.kind = "humanoid"
+	if name in ["loup", "alpha_loup"]:
+		r.kind = "wolf"
+	elif name in ["slime", "petit_slime", "roi_slime"]:
+		r.kind = "slime"
+	elif name == "dragon":
+		r.kind = "dragon"
+	elif name in ["chauve_souris", "harpie"]:
+		r.kind = "bat"
+	r.base_hips = {"wolf": 0.42, "slime": 0.0, "dragon": 0.6}.get(r.kind, 0.45)
 	r._collect(r.model)
 	World3D_Kit.apply_element(r.model, element)
 	r.phase = randf() * TAU
@@ -66,6 +74,21 @@ func _pose() -> void:
 		return
 	if kind == "wolf":
 		_pose_wolf()
+		return
+	if kind == "slime":
+		_pose_slime()
+		return
+	if kind == "dragon":
+		_pose_dragon()
+		return
+	if kind == "bat":
+		var a := sin(t * 12.0 + phase)
+		if p.has("arm_l"):
+			(p["arm_l"] as Node3D).rotation = Vector3(0, 0, 0.9 * a)
+		if p.has("arm_r"):
+			(p["arm_r"] as Node3D).rotation = Vector3(0, 0, -0.9 * a)
+		if hips:
+			hips.position.y = base_hips + 0.06 * a
 		return
 	match anim:
 		"walk":
@@ -120,3 +143,44 @@ func _pose_wolf() -> void:
 			_rot("tail", sin(t * 3.0 + phase) * 0.3)
 			if hips:
 				hips.position.y = base_hips - 0.01 * (sin(t * 2.0 + phase) + 1.0)
+
+
+## Slimes squash and hop.
+func _pose_slime() -> void:
+	var body: Node3D = p.get("torso")
+	var hips: Node3D = p.get("hips")
+	if body == null:
+		return
+	var k := 0.0
+	match anim:
+		"walk":
+			k = sin(t * 8.0 + phase)
+			if hips:
+				hips.position.y = base_hips + maxf(0.0, -k) * 0.22
+		"atk":
+			k = sin(anim_t * PI) * 1.2
+		_:
+			k = sin(t * 2.5 + phase) * 0.4
+	body.scale = Vector3(1.0 + 0.12 * k, 1.0 - 0.16 * k, 1.0 + 0.12 * k)
+
+
+## The dragon flaps its wings (arm pivots) and sways its tail.
+func _pose_dragon() -> void:
+	var hips: Node3D = p.get("hips")
+	var a := sin(t * 4.0 + phase)
+	_rot("arm_l", 0.0, 0.0, 0.0)
+	if p.has("arm_l"):
+		(p["arm_l"] as Node3D).rotation = Vector3(0, 0, 0.6 * a)
+	if p.has("arm_r"):
+		(p["arm_r"] as Node3D).rotation = Vector3(0, 0, -0.6 * a)
+	_rot("tail", 0.0, 0.0, 0.3 * sin(t * 2.0 + phase))
+	match anim:
+		"walk":
+			_rot("leg_l", 0.4 * a)
+			_rot("leg_r", -0.4 * a)
+		"atk":
+			_rot("head", -0.5 * sin(anim_t * PI))
+		_:
+			pass
+	if hips:
+		hips.position.y = base_hips + 0.08 * absf(a)

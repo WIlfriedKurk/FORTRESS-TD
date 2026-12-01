@@ -10,6 +10,8 @@ const RES_SOURCE := {"pierre": "MINE niv. 1", "fer": "MINE niv. 2", "diamant": "
 	"chene": "SCIERIE niv. 1", "bouleau": "SCIERIE niv. 2", "multicolore": "SCIERIE niv. 3"}
 
 static var filter := "all"   # remembered between openings
+static var only_free := false
+static var sort_by := "tier"  # tier | type
 var body: VBoxContainer
 var grid: GridContainer
 var card: PanelContainer
@@ -37,12 +39,14 @@ func _build() -> void:
 	var top := UI.hbox(12)
 	top.add_child(UI.tabs(FILTERS, filter, _set_filter, 15, 36))
 	var free := GS.free_items().size()
+	var fb := UI.button("Libres seulement" if only_free else "Tous les objets", _toggle_free, UI.GOOD if only_free else UI.PANEL_LIGHT, 13)
+	fb.tooltip_text = "N'afficher que l'équipement que personne ne porte"
+	top.add_child(fb)
+	var sb := UI.button("Trier : " + ("rareté" if sort_by == "tier" else "type"), _toggle_sort, UI.PANEL_LIGHT, 13)
+	top.add_child(sb)
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(sp)
-	var info := UI.label("%d objet(s), %d libre(s)  -  %d structure(s)" % [GS.items.size(), free, GS.structures.size()], 13, UI.TEXT_DIM)
-	info.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(info)
 	body.add_child(top)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(940, 400)
@@ -59,7 +63,18 @@ func _build() -> void:
 	if entries.is_empty():
 		var l := UI.label("Rien ici pour l'instant. La FORGE fabrique équipements, structures et outils.", 15, UI.TEXT_DIM)
 		grid.add_child(l)
-	body.add_child(UI.label("Survole un objet pour voir ses détails.", 12, UI.TEXT_DIM))
+	body.add_child(UI.label("%d objet(s), dont %d libre(s)  -  %d structure(s)  -  survole un objet pour voir ses détails." % [
+		GS.items.size(), free, GS.structures.size()], 12, UI.TEXT_DIM))
+
+
+func _toggle_free() -> void:
+	only_free = not only_free
+	_set_filter(filter)
+
+
+func _toggle_sort() -> void:
+	sort_by = "type" if sort_by == "tier" else "tier"
+	_set_filter(filter)
 
 
 func _set_filter(f: String) -> void:
@@ -77,8 +92,11 @@ func _entries() -> Array:
 		for r in Data.RES_NAMES:
 			out.append({"kind": "res", "key": r, "tex": Art.resource(r), "badge": str(GS.res[r])})
 	if filter in ["all", "equip"]:
-		var eq: Array = GS.items.filter(func(it): return it["kind"] == "equip")
-		eq.sort_custom(func(a, b): return a.get("tier", 1) > b.get("tier", 1))
+		var eq: Array = GS.items.filter(func(it): return it["kind"] == "equip" and (not only_free or GS.item_owner(it["id"]).is_empty()))
+		if sort_by == "tier":
+			eq.sort_custom(func(a, b): return a.get("tier", 1) > b.get("tier", 1))
+		else:
+			eq.sort_custom(func(a, b): return a["key"] < b["key"] if a["key"] != b["key"] else a.get("tier", 1) > b.get("tier", 1))
 		for it in eq:
 			var main_stat := ""
 			for k in it["stats"]:

@@ -2,7 +2,8 @@
 plucked lute/harp (Karplus-Strong), breathy flute with vibrato, string pads, frame drums, and a reverb.
 
 Run:  python -I tools/gen_music.py <project_dir>      (standard library only, ~1 min)
-Writes assets/sfx/music_town.wav and assets/sfx/music_battle.wav (22050 Hz, 16-bit mono).
+Writes assets/sfx/music_town.wav, music_town2.wav (market), music_battle.wav, music_battle2.wav (assault)
+and music_tower.wav (22050 Hz, 16-bit mono). Optional extra args choose which ones: town battle market assault tower.
 """
 import math
 import os
@@ -237,8 +238,98 @@ def battle():
     return reverb(tr.buf, 0.22)
 
 
+def market():
+    """Second town theme: a lighter dance in G (lute arpeggios, harp, flute and a frame drum)."""
+    beat = 60 / 100.0
+    bars = 8
+    tr = Track(bars * 4 * beat)
+    chords = [["G2", "D3", "G3", "B3"], ["E2", "B2", "E3", "G3"], ["C3", "G3", "C4", "E4"], ["D3", "A3", "D4", "F#4"],
+              ["G2", "D3", "G3", "B3"], ["C3", "G3", "C4", "E4"], ["A2", "E3", "A3", "C4"], ["D3", "A3", "D4", "F#4"]]
+    for b, ch in enumerate(chords):
+        t0 = b * 4 * beat
+        tr.add(pad([nf(n) for n in ch[1:]], 4 * beat + 0.3, 0.03), t0, 0.12)
+        for i, p in enumerate([0, 2, 1, 3, 2, 1, 3, 2]):
+            tr.add(pluck(nf(ch[p]) * 2, beat * 1.2, 0.55), t0 + i * beat / 2, 0.26)
+        tr.add(pluck(nf(ch[0]), beat * 3, 0.25, 0.997), t0, 0.45)
+        for i in range(4):
+            tr.add(drum(0.25, 140, 80, 0.4), t0 + i * beat, 0.25 if i % 2 == 0 else 0.12)
+    melody = [("B4", 1), ("D5", 1), ("G5", 1), ("F#5", 0.5), ("E5", 0.5), ("D5", 2), ("B4", 1), ("G4", 1),
+              ("C5", 1), ("E5", 1), ("D5", 1), ("C5", 1), ("A4", 2), ("D5", 2),
+              ("B4", 1), ("G5", 1), ("F#5", 1), ("E5", 1), ("C5", 1.5), ("D5", 0.5), ("E5", 1), ("C5", 1),
+              ("A4", 1), ("C5", 1), ("B4", 1), ("A4", 1), ("G4", 4)]
+    t = 0.0
+    for n, d in melody:
+        tr.add(flute(nf(n), d * beat * 0.9), t, 0.2)
+        t += d * beat
+    return reverb(tr.buf, 0.3)
+
+
+def assault():
+    """Second battle theme in D minor: faster ostinato, heavier drums, brass call."""
+    beat = 60 / 144.0
+    bars = 8
+    tr = Track(bars * 4 * beat)
+    roots = ["D2", "D2", "Bb1", "C2", "D2", "F2", "G2", "A1"]
+    chords = [["D3", "F3", "A3"], ["D3", "F3", "A3"], ["Bb2", "D3", "F3"], ["C3", "E3", "G3"],
+              ["D3", "F3", "A3"], ["F3", "A3", "C4"], ["G3", "Bb3", "D4"], ["A2", "C#3", "E3"]]
+    for b in range(bars):
+        t0 = b * 4 * beat
+        tr.add(pad([nf(n) for n in chords[b]], 4 * beat + 0.2, 0.06), t0, 0.22)
+        for i in range(8):
+            f = nf(roots[b]) * (2 if i % 2 == 1 else 1)
+            tr.add(pluck(f, beat * 0.45, 0.7, 0.985), t0 + i * beat / 2, 0.45)
+        for i in range(4):
+            tr.add(drum(0.45, 85, 38, 0.3), t0 + i * beat, 1.0 if i % 2 == 0 else 0.6)
+            tr.add(shaker(), t0 + i * beat + beat / 2, 0.2)
+            tr.add(shaker(), t0 + i * beat + beat * 0.75, 0.1)
+        tr.add(drum(0.3, 180, 80, 0.7), t0 + 3.5 * beat, 0.45)
+        tr.add(drum(0.3, 180, 80, 0.7), t0 + 3.75 * beat, 0.35)
+    melody = [("D4", 1), ("A4", 1), ("D5", 2), ("C5", 1), ("Bb4", 1), ("A4", 2),
+              ("Bb4", 1), ("D5", 1), ("F5", 1.5), ("E5", 0.5), ("D5", 2), ("C5", 2),
+              ("D5", 1), ("F5", 1), ("A5", 2), ("G5", 1), ("F5", 1), ("D5", 2),
+              ("E5", 1), ("C#5", 1), ("A4", 1), ("C#5", 1), ("D5", 4)]
+    t = 0.0
+    for n, d in melody:
+        tr.add(brass(nf(n), d * beat * 0.9), t, 0.17)
+        t += d * beat
+    return reverb(tr.buf, 0.24)
+
+
+def tower():
+    """The tower: slow and uneasy, E phrygian. Low drones, harp arpeggios in the dark, distant drum."""
+    beat = 60 / 76.0
+    bars = 8
+    tr = Track(bars * 4 * beat)
+    chords = [["E2", "B2", "E3", "G3"], ["F2", "C3", "F3", "A3"], ["E2", "B2", "E3", "G3"], ["D2", "A2", "D3", "F3"],
+              ["C2", "G2", "C3", "E3"], ["F2", "C3", "F3", "A3"], ["G2", "D3", "G3", "B3"], ["E2", "B2", "E3", "G#3"]]
+    for b, ch in enumerate(chords):
+        t0 = b * 4 * beat
+        tr.add(pad([nf(n) for n in ch], 4 * beat + 0.5, 0.025), t0, 0.26)
+        for i, p in enumerate([1, 2, 3, 2, 3, 2, 1, 2]):
+            tr.add(pluck(nf(ch[p]) * 2, beat * 2.0, 0.3, 0.998), t0 + i * beat / 2, 0.2)
+        tr.add(drum(0.8, 60, 30, 0.15), t0, 0.7)
+        tr.add(drum(0.5, 70, 35, 0.15), t0 + 2.5 * beat, 0.35)
+    melody = [("E5", 2), ("F5", 1), ("E5", 1), ("D5", 2), ("C5", 2),
+              ("B4", 1), ("C5", 1), ("D5", 1), ("C5", 1), ("B4", 4),
+              ("G4", 1), ("A4", 1), ("B4", 1), ("C5", 1), ("D5", 2), ("F5", 2),
+              ("E5", 1), ("D5", 1), ("C5", 1), ("B4", 1), ("E5", 4)]
+    t = 0.0
+    for n, d in melody:
+        tr.add(flute(nf(n), d * beat * 0.95, 0.009), t, 0.16)
+        t += d * beat
+    return reverb(tr.buf, 0.42)
+
+
 if __name__ == "__main__":
-    save("music_town", town(), 0.8)
-    print("town done")
-    save("music_battle", battle(), 0.85)
-    print("music generated in", OUT)
+    only = sys.argv[2:] if len(sys.argv) > 2 else ["town", "battle", "market", "assault", "tower"]
+    if "town" in only:
+        save("music_town", town(), 0.8)
+    if "battle" in only:
+        save("music_battle", battle(), 0.85)
+    if "market" in only:
+        save("music_town2", market(), 0.8)
+    if "assault" in only:
+        save("music_battle2", assault(), 0.85)
+    if "tower" in only:
+        save("music_tower", tower(), 0.85)
+    print("music generated in", OUT, only)

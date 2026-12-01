@@ -57,7 +57,7 @@ func _ready() -> void:
 	sound_btn.tooltip_text = "Son"
 	row.add_child(sound_btn)
 	menu.add_child(row)
-	var dl: Button = main.icon_button(Art.icon("hourglass"), "Devlog", _open_devlog, 26, UI.PANEL_LIGHT, 18)
+	var dl: Button = main.icon_button(Art.icon("hourglass"), "Nouveautés", _open_devlog, 26, UI.PANEL_LIGHT, 18)
 	dl.custom_minimum_size = Vector2(300, 46)
 	menu.add_child(dl)
 	if Records.best_turn > 0:
@@ -71,6 +71,9 @@ func _ready() -> void:
 	var quit := UI.button("Quitter", func(): get_tree().quit(), UI.PANEL_LIGHT, 18)
 	quit.custom_minimum_size = Vector2(300, 46)
 	menu.add_child(quit)
+	# Very first launch of the real game: the illustrated guide.
+	if GS.save_enabled and not Settings.tutorial_seen and not main.overlay_open:
+		main.open_tutorial.call_deferred()
 	# New version on GitHub: banner + one popup per launch.
 	if Updater.done:
 		_show_update.call_deferred()
@@ -90,7 +93,7 @@ func _show_update() -> void:
 	b.tooltip_text = "Ouvre le téléchargement de la nouvelle version dans ton navigateur."
 	h.add_child(b)
 	add_child(banner)
-	if not Updater.asked:
+	if not Updater.asked and not main.overlay_open:
 		Updater.asked = true
 		_ask_update()
 
@@ -214,13 +217,39 @@ func _new_game() -> void:
 		if new_btn:
 			new_btn.text = "Écraser la sauvegarde ?"
 		return
+	_choose_difficulty()
+
+
+## A new game starts with the choice of difficulty.
+func _choose_difficulty() -> void:
+	var v := UI.vbox(12)
+	v.custom_minimum_size = Vector2(560, 0)
+	v.add_child(UI.label("Choisis la difficulté de cette partie :", 18, UI.TEXT))
+	for k in Data.DIFFICULTIES:
+		var d: Dictionary = Data.DIFFICULTIES[k]
+		var row := UI.hbox(12)
+		var b := UI.button(d["name"], _start_game.bind(k), UI.ACCENT if k == "normal" else UI.PANEL_LIGHT, 20)
+		b.custom_minimum_size = Vector2(180, 50)
+		row.add_child(b)
+		var l := UI.label(d["desc"], 14, UI.TEXT_DIM)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 340
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(l)
+		v.add_child(row)
+	main.open_overlay("NOUVELLE PARTIE", v)
+
+
+func _start_game(level: String) -> void:
+	main.close_overlay()
 	Sfx.play("horn")
 	GS.new_game()
+	GS.difficulty = level
 	main.game_running = true
 	Records.note_run_start()
 	GS.save_game()
 	main.show_screen("town")
-	if not Settings.tutorial_seen:
+	if not Settings.tutorial_seen or Settings.guide_each_game:
 		main.open_tutorial.call_deferred()
 
 

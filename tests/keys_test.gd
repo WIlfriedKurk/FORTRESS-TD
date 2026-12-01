@@ -58,9 +58,15 @@ func _run() -> void:
 	_check("Tab -> talents économie", main.current.tab == "eco")
 	await _key(KEY_G)
 	_check("G -> gacha", main.current.tab == "gacha")
+	root.get_node("GS").free_pulls += 1   # the test may run on any save: make sure a draw is possible
 	await _key(KEY_SPACE)
-	_check("Espace -> tirage (pack gratuit)", main.current.phase != "idle")
-	for i in 120:
+	_check("Espace -> tirage (invocation offerte)", main.current.phase != "idle")
+	await _key(KEY_V)
+	_check("V pendant l'invocation : révèle au lieu de partir", main.current_name == "hotel")
+	if main.current.has_method("is_animating") and main.current.is_animating():
+		await _key(KEY_SPACE)
+	_check("Espace révèle l'invocation", main.current.has_method("is_animating") and not main.current.is_animating())
+	for i in 30:
 		await process_frame
 	await _key(KEY_C)
 	_check("C -> citoyens", main.overlay_open)
@@ -97,12 +103,15 @@ func _run() -> void:
 	# Let the battle end and check the victory window closes with Entrée back to the town.
 	var c: Control = main.current
 	var n := 0
-	while c.phase in ["battle", "won"] and n < 4000:
+	while c.phase in ["battle", "won"] and n < 12000:
 		await process_frame
 		n += 1
 	if not root.get_node("GS").is_over:
 		_check("fenêtre de victoire", main.overlay_open)
 		print("   avant Entrée: kind=%s open=%s screen=%s phase=%s boss=%s" % [main.overlay_kind, main.overlay_open, main.current_name, c.phase, c.boss_killed])
+		if not c.reward_choices.is_empty():
+			c._pick_reward(c.reward_choices[0])   # a boss reward must be chosen first
+			await process_frame
 		await _key(KEY_ENTER)
 		print("   après Entrée: open=%s screen=%s paused=%s" % [main.overlay_open, main.current_name, paused])
 		_check("Entrée -> retour à la ville", main.current_name == "town")

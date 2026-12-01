@@ -1,9 +1,38 @@
 class_name Devlog
 ## Version history shown on the title screen, plus the features planned in the design doc.
 
-const VERSION := "0.13"
+const VERSION := "0.16"
 
 const VERSIONS := [
+	{"v": "0.16", "title": "Équilibrage et équipes", "items": [
+		"Difficulté au choix en début de partie (Facile, Normal, Difficile), réglée avec un joueur simulé qui utilise tout",
+		"Mages moins puissants ; l'expérience est partagée entre tous les survivants",
+		"Structures bien plus utiles : tourelles qui percent les armures, barricades qui renvoient les coups, totems qui réparent la porte",
+		"Nouveaux ennemis VOLANTS : harpies et chauves-souris géantes",
+		"ÉQUIPES : compose et nomme tes équipes dans Citoyens, place-les d'un clic à la porte et dans la tour",
+		"16 SUCCÈS par partie avec récompenses, et un bilan complet en fin de partie",
+		"3 nouvelles musiques : le marché, l'assaut et la tour",
+		"Arbres de talents en 3D, reliques de la tour, offrande d'âmes une fois un arbre fini"]},
+	{"v": "0.15", "title": "La tour et le nouveau visage", "items": [
+		"LA TOUR remplace les expéditions : 30 étages, un boss tous les 5, le dragon au sommet (touche E)",
+		"Créatures de la tour : slimes qui se divisent, hommes-lézards qui esquivent, golems de pierre",
+		"Un assaut par tour ; les unités envoyées se reposent 1 tour, personne ne meurt dans la tour",
+		"Nouvelle interface sombre et dorée à la place du bois, partout",
+		"Mine, scierie, forge et hôtel de ville refaits, chacun dans son décor 3D et avec sa propre disposition",
+		"Citoyens rangés comme l'inventaire : filtres par type, élément et activité, tri, fiche détaillée",
+		"Tu peux renommer tes unités",
+		"Filtres et tris aussi dans l'inventaire et sur les cartes d'unités de la porte",
+		"Guide illustré réorganisé en 12 chapitres, avec un sommaire ; il s'ouvre à chaque nouvelle partie",
+		"Textes revus : invocations, invocations offertes, fours, etc."]},
+	{"v": "0.14", "title": "Les morts-vivants", "items": [
+		"Nouveaux ennemis dès le tour 9 : Squelette (se relève), Squelette à bouclier, Vampire (vol de vie), Nécromancien (relève les morts)",
+		"Boucliers : barre bleue qui absorbe les dégâts, brisée 2x plus vite par la magie ; nouvelle élite « Protégé »",
+		"Nouveau boss : le Seigneur Liche",
+		"Événements de vague : brouillard, pluie, renforts, ruée, lune de sang, orage, ravitaillement, bénédiction",
+		"Prévisions de vagues refaites : rôle, camp, menace, éléments, boucliers et événements de chaque vague",
+		"FUSION : 3 unités identiques = 1 unité avec une étoile de plus",
+		"Confort : vitesse x4, placement automatique (A), résumé des dégâts après chaque combat",
+		"Guide illustré animé à la première ouverture du jeu (et dans le menu Échap)"]},
 	{"v": "0.13", "title": "Mises à jour", "items": [
 		"Au lancement, le jeu vérifie s'il existe une nouvelle version sur GitHub",
 		"Si oui : fenêtre « MISE À JOUR » sur l'accueil avec un bouton Télécharger (la sauvegarde est conservée)"]},
@@ -80,7 +109,6 @@ const VERSIONS := [
 
 ## Planned features (from the design document).
 const UPCOMING := [
-	["icons/gear", "Système de filtre", "Filtrer citoyens, objets et ressources par type, élément ou rareté."],
 	["town/hotel", "Quêtes et relations avec les voisins", "Royaumes voisins, diplomatie, alliances et rivalités."],
 	["units/paysan", "Population", "Habitants, logements et croissance de la ville."],
 	["icons/stat_mag", "Quêtes", "Objectifs secondaires avec des récompenses."],

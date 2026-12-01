@@ -3,8 +3,8 @@ extends SceneTree
 ## The bot recruits with spare coins (keeping the tribute), places units on open cells,
 ## and spends souls on talents (slots first). godot --headless --path . --script res://tests/balance_probe.gd
 
-const TURNS := 12
-const RUNS := 6
+const TURNS := 16
+const RUNS := 4
 const TALENT_PRIORITY := ["slots_champ", "slots_mur", "porte", "for_chevalier", "for_archer", "epines", "veterans",
 	"for_mage", "dernier", "for_heros", "riposte", "volee", "affinite", "surcharge", "precision", "ceinturon"]
 
@@ -48,6 +48,8 @@ func _run() -> void:
 	var survived_total := 0
 	for run in RUNS:
 		gs.new_game()
+		var args := OS.get_cmdline_user_args()
+		gs.difficulty = args[0] if not args.is_empty() else "normal"
 		var line := "run %d:" % run
 		var lost := 0
 		for t in TURNS:

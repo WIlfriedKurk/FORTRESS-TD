@@ -19,7 +19,7 @@ const AREA := Vector2i(1280, 572)
 const LABELS := {"mine": "MINE", "hotel": "HÔTEL DE VILLE", "scierie": "SCIERIE", "forge": "FORGE", "porte": "PORTE"}
 const INFO := {
 	"mine": "Extrait pierre, fer et diamant. Ouvre de nouveaux filons et améliore-la avec les outils de la FORGE.",
-	"hotel": "Gacha : recrute des unités. Arbres de talent : dépense tes âmes en améliorations.",
+	"hotel": "Invocations et fusion d'unités. Arbres de talent : dépense tes âmes en améliorations.",
 	"scierie": "Produit chêne, bouleau et bois multicolore pour la FORGE.",
 	"forge": "Fabrique l'équipement, les structures de défense et les outils uniques.",
 	"porte": "Place tes défenseurs puis lance le combat. Gagner fait passer le tour.",
@@ -58,9 +58,12 @@ func _ready() -> void:
 		var path: Array = []
 		for pt in paths[i % paths.size()]:
 			path.append(World3D_Kit.to_godot(Vector3(pt[0], pt[1], 0)))
-		var r := Rig3D.create("villager", "")
-		World3D_Kit.apply_element(r.model, "", [Color("#8a2a20"), Color("#2a4a7a"), Color("#3a6a2a"), Color("#6a4a2a")][i % 4])
-		r.scale = Vector3.ONE * 0.85
+		# Six different townsfolk, each with its own clothes colour.
+		var r := Rig3D.create("villager_%d" % (i % 6), "")
+		var shirts := [Color("#8a2a20"), Color("#2a4a7a"), Color("#3a6a2a"), Color("#6a4a2a"), Color("#6a2a6a"), Color("#8a6a1a"),
+			Color("#2a6a6a"), Color("#4a4a52"), Color("#9a4a2a"), Color("#3a3a7a")]
+		World3D_Kit.apply_element(r.model, "", shirts[i % shirts.size()])
+		r.scale = Vector3.ONE * randf_range(0.8, 0.92)
 		world.add_child(r)
 		var idx := randi() % path.size()
 		r.position = path[idx]
@@ -104,16 +107,26 @@ func _make_pickable(n: Node3D, key: String) -> void:
 		m.add_child(body)
 
 
+## Sign anchor: the building's main body. Starts from its biggest piece and only merges pieces nearby,
+## so a stray piece grouped with the building (a far window, a part at the origin) cannot drag the sign away.
 func _anchor(n: Node3D) -> Dictionary:
-	var aabb := AABB()
-	var first := true
+	var boxes: Array = []
 	for mi in World3D_Kit.meshes(n):
 		var m: MeshInstance3D = mi
 		if m.mesh == null:
 			continue
 		var b := m.global_transform * m.mesh.get_aabb()
-		aabb = b if first else aabb.merge(b)
-		first = false
+		if b.size.length() > 0.05:
+			boxes.append(b)
+	if boxes.is_empty():
+		return {"bottom": n.global_position, "top": n.global_position}
+	boxes.sort_custom(func(a, b): return a.get_volume() > b.get_volume())
+	var aabb: AABB = boxes[0]
+	var c0: Vector3 = aabb.get_center()
+	for b in boxes:
+		var c: Vector3 = b.get_center()
+		if Vector2(c.x - c0.x, c.z - c0.z).length() < 4.5:
+			aabb = aabb.merge(b)
 	return {"bottom": Vector3(aabb.get_center().x, aabb.position.y, aabb.end.z), "top": aabb.get_center() + Vector3(0, aabb.size.y / 2.0, 0)}
 
 
@@ -238,9 +251,9 @@ func _fill_tip(k: String) -> void:
 	elif k == "porte":
 		v.add_child(UI.icon_label(Art.tex("structures/tour_2"), "Porte : %d PV" % GS.gate_max_hp(), 14, UI.TEXT, 22))
 	elif k == "hotel":
-		v.add_child(UI.icon_label(Art.icon("soul"), "%d âmes   -   tirage : %d pièces" % [GS.souls, GS.gacha_cost()], 14, UI.TEXT, 22))
+		v.add_child(UI.icon_label(Art.icon("soul"), "%d âmes   -   invocation : %d pièces" % [GS.souls, GS.gacha_cost()], 14, UI.TEXT, 22))
 		if GS.pearls + GS.free_pulls > 0:
-			v.add_child(UI.icon_label(Art.icon("pearl"), "%d tirage(s) gratuit(s) disponible(s) !" % (GS.pearls + GS.free_pulls), 14, UI.GOOD, 22))
+			v.add_child(UI.icon_label(Art.icon("pearl"), "%d invocation(s) gratuite(s) disponible(s) !" % (GS.pearls + GS.free_pulls), 14, UI.GOOD, 22))
 
 
 ## Wooden signs and worker badges, placed where each building's base projects on screen.
@@ -260,9 +273,9 @@ func _draw_overlay() -> void:
 		var y := p.y - 20.0 if k != "porte" else cam.unproject_position(a["top"]).y + 30.0
 		y = minf(y, AREA.y - 40.0)
 		var sign_rect := Rect2(roundf(p.x - tw / 2.0), y, roundf(tw), 34)
-		overlay.draw_style_box(UI.tex_box("btn_gold_normal" if hov else "sign", 9, 0), sign_rect)
+		overlay.draw_style_box(UI.plate(hov, 0), sign_rect)
 		if hov:
-			overlay.draw_string(font, sign_rect.position + Vector2(0, 24), text, HORIZONTAL_ALIGNMENT_CENTER, tw, fs, Color("#3a2408"))
+			UI.draw_text(overlay, sign_rect.position + Vector2(0, 24), text, fs, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER, tw)
 		else:
 			UI.draw_text(overlay, sign_rect.position + Vector2(0, 24), text, fs, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER, tw)
 		if k in ["mine", "scierie", "forge"]:

@@ -143,6 +143,126 @@
     "idle": 2,
     "shoot": 3
    }
+  },
+  "squelette": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "squelette_bouclier": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "vampire": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "necromancien": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "shoot": 3
+   }
+  },
+  "liche": {
+   "size": 88,
+   "feet": 24.7,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "slime": {
+   "size": 54,
+   "feet": 11.1,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "petit_slime": {
+   "size": 54,
+   "feet": 8.7,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "roi_slime": {
+   "size": 88,
+   "feet": 22.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "homme_lezard": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "chef_lezard": {
+   "size": 88,
+   "feet": 24.7,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "golem": {
+   "size": 68,
+   "feet": 21.0,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "golem_ancien": {
+   "size": 104,
+   "feet": 30.9,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "dragon": {
+   "size": 120,
+   "feet": 29.7,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "chauve_souris": {
+   "size": 54,
+   "feet": 14.8,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
+  },
+  "harpie": {
+   "size": 54,
+   "feet": 15.3,
+   "anims": {
+    "walk": 4,
+    "atk": 3
+   }
   }
  },
  "villager": {
@@ -291,6 +411,90 @@
   "villager": {
    "kind": "humanoid",
    "scale": 0.9
+  },
+  "squelette": {
+   "kind": "humanoid",
+   "scale": 0.95
+  },
+  "squelette_bouclier": {
+   "kind": "humanoid",
+   "scale": 1.0
+  },
+  "vampire": {
+   "kind": "humanoid",
+   "scale": 1.05
+  },
+  "necromancien": {
+   "kind": "humanoid",
+   "scale": 1.0
+  },
+  "liche": {
+   "kind": "humanoid",
+   "scale": 1.6
+  },
+  "slime": {
+   "kind": "slime",
+   "scale": 1.5
+  },
+  "petit_slime": {
+   "kind": "slime",
+   "scale": 0.95
+  },
+  "roi_slime": {
+   "kind": "slime",
+   "scale": 2.8
+  },
+  "homme_lezard": {
+   "kind": "humanoid",
+   "scale": 1.0
+  },
+  "chef_lezard": {
+   "kind": "humanoid",
+   "scale": 1.5
+  },
+  "golem": {
+   "kind": "humanoid",
+   "scale": 1.25
+  },
+  "golem_ancien": {
+   "kind": "humanoid",
+   "scale": 1.9
+  },
+  "dragon": {
+   "kind": "dragon",
+   "scale": 1.7
+  },
+  "villager_0": {
+   "kind": "humanoid",
+   "scale": 0.9
+  },
+  "villager_1": {
+   "kind": "humanoid",
+   "scale": 0.88
+  },
+  "villager_2": {
+   "kind": "humanoid",
+   "scale": 0.9
+  },
+  "villager_3": {
+   "kind": "humanoid",
+   "scale": 0.92
+  },
+  "villager_4": {
+   "kind": "humanoid",
+   "scale": 0.95
+  },
+  "villager_5": {
+   "kind": "humanoid",
+   "scale": 0.82
+  },
+  "chauve_souris": {
+   "kind": "bat",
+   "scale": 1.6
+  },
+  "harpie": {
+   "kind": "bat",
+   "scale": 0.95
   }
  },
  "town3d": {
@@ -312,35 +516,67 @@
     ],
     [
      0,
+     -3.0
+    ],
+    [
+     -1.15,
+     -2.4
+    ],
+    [
+     -1.15,
+     -0.5
+    ],
+    [
+     0,
+     0.3
+    ],
+    [
+     0,
      3.6
+    ],
+    [
+     0,
+     0.3
+    ],
+    [
+     -1.15,
+     -0.5
+    ],
+    [
+     -1.15,
+     -2.4
+    ],
+    [
+     0,
+     -3.0
     ]
    ],
    [
     [
-     -3.0,
-     -3.0
+     -3.7,
+     -3.2
     ],
     [
-     3.0,
-     -3.0
+     3.7,
+     -3.2
     ],
     [
-     3.0,
-     -0.1
+     3.7,
+     0.35
     ],
     [
-     -3.0,
-     -0.1
+     -3.7,
+     0.35
     ]
    ],
    [
     [
      -8.6,
-     -2.1
+     -2.3
     ],
     [
-     -1.2,
-     -2.1
+     -1.3,
+     -2.3
     ]
    ],
    [

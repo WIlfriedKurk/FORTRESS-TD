@@ -102,6 +102,40 @@ static func _environment(mood: String) -> Environment:
 	return env
 
 
+## A building interior behind a menu: the room model (assets/models/rooms/<name>.glb) seen through a
+## perspective camera at `cam_b` looking at `target_b` (Blender coordinates). Returns make_view's dict
+## plus "room", "cam_base" and "target" (for drift()).
+static func room_view(parent: Control, name: String, cam_b: Vector3, target_b: Vector3, fov: float = 52.0,
+		mood: String = "night", ambient: float = 0.6) -> Dictionary:
+	var v := make_view(parent, Vector2i(1280, 720), mood)
+	var room := load_model("res://assets/models/rooms/%s.glb" % name)
+	(v["root"] as Node3D).add_child(room)
+	add_fire_lights(room, 18)
+	var env: Environment = v["env"]
+	env.ambient_light_energy = ambient
+	env.fog_density = 0.012
+	var cam: Camera3D = v["camera"]
+	cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	cam.fov = fov
+	cam.near = 0.1
+	cam.far = 200.0
+	cam.position = to_godot(cam_b)
+	cam.look_at(to_godot(target_b), Vector3.UP)
+	v["room"] = room
+	v["cam_base"] = cam.position
+	v["target"] = to_godot(target_b)
+	return v
+
+
+## Slow breathing camera motion for room_view scenes.
+static func drift(v: Dictionary, t: float, amount: float = 0.25) -> void:
+	var cam: Camera3D = v.get("camera")
+	if cam == null or not is_instance_valid(cam):
+		return
+	cam.position = (v["cam_base"] as Vector3) + Vector3(sin(t * 0.21) * amount, sin(t * 0.33) * amount * 0.4, 0)
+	cam.look_at(v["target"], Vector3.UP)
+
+
 ## Orthographic camera reproducing the Blender renders: `tilt` degrees from vertical, `ortho` world units wide.
 ## `target` is in Blender coordinates (x, y forward, z up).
 static func setup_camera(cam: Camera3D, tilt: float, ortho: float, target_b: Vector3) -> void:

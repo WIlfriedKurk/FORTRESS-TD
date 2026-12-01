@@ -1,5 +1,6 @@
 class_name UI
-## Wood / fantasy UI kit built from the generated pixel textures (assets/sprites/ui).
+## UI kit: dark slate panels with an aged-gold rim ("obsidienne et or"), flat and readable.
+## (The old wood textures in assets/sprites/ui are no longer used.)
 
 const BG := Color("#1a120c")
 const PANEL := Color("#8a5a32")          # wood panel
@@ -65,8 +66,56 @@ static func box(color: Color, _radius: int = 0, border: Color = Color.TRANSPAREN
 	return sb
 
 
-static func wood(dark: bool = false, margin: int = 14) -> StyleBoxTexture:
-	return tex_box("panel_dark" if dark else "panel_wood", 12, margin)
+# --- Theme tokens -----------------------------------------------------------------------------
+const FRAME_BG := Color(0.11, 0.094, 0.15, 0.95)
+const FRAME_EDGE := Color("#7a6038")
+const INSET_BG := Color(0.065, 0.05, 0.09, 0.9)
+const INSET_EDGE := Color("#3a3150")
+const BTN_BG := Color("#2c2639")
+const BTN_EDGE := Color("#57496d")
+const GOLD_BG := Color("#e3b23c")
+
+
+## Main frame (dark = recessed inset). Name kept from the wood era so every screen switches at once.
+static func wood(dark: bool = false, margin: int = 14) -> StyleBoxFlat:
+	return frame(dark, margin)
+
+
+static func frame(dark: bool = false, margin: int = 14) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.set_content_margin_all(margin)
+	if dark:
+		sb.bg_color = INSET_BG
+		sb.border_color = INSET_EDGE
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(6)
+	else:
+		sb.bg_color = FRAME_BG
+		sb.border_color = FRAME_EDGE
+		sb.set_border_width_all(2)
+		sb.border_width_top = 3
+		sb.set_corner_radius_all(10)
+		sb.shadow_color = Color(0, 0, 0, 0.45)
+		sb.shadow_size = 8
+		sb.shadow_offset = Vector2(0, 3)
+	return sb
+
+
+## Small plate (signs, badges, highlighted slots). gold = golden plate.
+static func plate(gold: bool = false, margin: int = 6) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.set_content_margin_all(margin)
+	sb.set_corner_radius_all(6)
+	sb.set_border_width_all(2)
+	if gold:
+		sb.bg_color = Color("#4a3410")
+		sb.border_color = ACCENT
+		sb.shadow_color = Color(ACCENT, 0.25)
+		sb.shadow_size = 5
+	else:
+		sb.bg_color = Color(0.09, 0.075, 0.12, 0.92)
+		sb.border_color = FRAME_EDGE
+	return sb
 
 
 static func panel(color: Color = PANEL, _border: Color = Color.TRANSPARENT, margin: int = 14) -> PanelContainer:
@@ -88,18 +137,35 @@ static func label(text: String, size: int = 16, color: Color = TEXT, align: int 
 	return l
 
 
+static func _btn_box(bg: Color, edge: Color, bottom: int = 3) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = edge
+	sb.set_border_width_all(1)
+	sb.border_width_bottom = bottom
+	sb.set_corner_radius_all(7)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 7
+	return sb
+
+
 static func _style_button(b: Button, color: Color, size: int) -> void:
 	var gold := color.is_equal_approx(ACCENT)
-	var kind := "gold" if gold else "wood"
-	var tint := Color.WHITE
-	if not gold and color.s > 0.25 and not color.is_equal_approx(PANEL_LIGHT):
-		tint = Color.WHITE.lerp(color.lightened(0.35), 0.5)
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var sb := tex_box("btn_%s_%s" % [kind, state], 9, 10)
-		sb.content_margin_top = 7
-		sb.content_margin_bottom = 9
-		sb.modulate_color = tint
-		b.add_theme_stylebox_override(state, sb)
+	var plain := color.is_equal_approx(PANEL_LIGHT) or color.s < 0.25
+	var bg := BTN_BG
+	var edge := BTN_EDGE
+	if gold:
+		bg = GOLD_BG
+		edge = Color("#fff0b0")
+	elif not plain:
+		bg = color.darkened(0.62)
+		edge = color.darkened(0.05)
+	b.add_theme_stylebox_override("normal", _btn_box(bg, edge))
+	b.add_theme_stylebox_override("hover", _btn_box(bg.lightened(0.14), ACCENT if not gold else Color.WHITE))
+	b.add_theme_stylebox_override("pressed", _btn_box(bg.darkened(0.2), edge, 1))
+	b.add_theme_stylebox_override("disabled", _btn_box(Color(bg.darkened(0.35), 0.6), Color(edge, 0.35)))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_font_size_override("font_size", size)
 	var fg := Color("#3a2408") if gold else TEXT
@@ -175,7 +241,13 @@ static func card_button(t: Texture2D, text: String, callback: Callable, selected
 ## Inventory slot: sprite + optional count, with a tooltip.
 static func slot(t: Texture2D, count: String = "", tooltip: String = "", px: float = 56.0) -> PanelContainer:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", tex_box("slot", 9, 4))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#14101b")
+	sb.border_color = INSET_EDGE
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(4)
+	p.add_theme_stylebox_override("panel", sb)
 	p.custom_minimum_size = Vector2(px + 8, px + 8)
 	p.tooltip_text = tooltip
 	if t:
@@ -186,6 +258,19 @@ static func slot(t: Texture2D, count: String = "", tooltip: String = "", px: flo
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.add_child(l)
 	return p
+
+
+## n fusion stars as icons (empty row for 1 star unless `always`).
+static func stars(n: int, px: float = 14.0, always: bool = false) -> HBoxContainer:
+	var h := hbox(0)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if n <= 1 and not always:
+		return h
+	for i in n:
+		var r := Art.rect(Art.icon("star"), px)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(r)
+	return h
 
 
 static func icon_label(t: Texture2D, text: String, size: int = 16, color: Color = TEXT, icon_px: float = 24.0) -> HBoxContainer:
@@ -200,7 +285,7 @@ static func icon_label(t: Texture2D, text: String, size: int = 16, color: Color 
 ## Thin separator line.
 static func divider() -> ColorRect:
 	var r := ColorRect.new()
-	r.color = Color(0.1, 0.06, 0.03, 0.45)
+	r.color = Color(FRAME_EDGE, 0.45)
 	r.custom_minimum_size = Vector2(0, 2)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
@@ -370,20 +455,36 @@ static func bar(value: float, max_value: float, fill: Color, width: int = 160, h
 	p.value = value
 	p.show_percentage = false
 	p.custom_minimum_size = Vector2(width, height)
-	p.add_theme_stylebox_override("background", box(Color("#2a1a10"), 0, OUTLINE, 0))
-	var f := box(fill, 0, Color.TRANSPARENT, 0)
+	var bgb := StyleBoxFlat.new()
+	bgb.bg_color = Color("#0e0b13")
+	bgb.border_color = Color("#2e2640")
+	bgb.set_border_width_all(1)
+	bgb.set_corner_radius_all(3)
+	p.add_theme_stylebox_override("background", bgb)
+	var f := StyleBoxFlat.new()
+	f.bg_color = fill
 	f.border_color = fill.lightened(0.35)
-	f.border_width_top = 3
+	f.border_width_top = mini(2, height / 4)
+	f.set_corner_radius_all(3)
 	p.add_theme_stylebox_override("fill", f)
 	return p
 
 
-static func background(tile: String, tint: Color = Color.WHITE) -> TextureRect:
+## Full-screen vertical gradient (top -> bottom), used behind menus without a 3D scene.
+static func background(top: Color = Color("#221c30"), bottom: Color = Color("#0c0a12")) -> TextureRect:
 	var r := TextureRect.new()
-	r.texture = Art.tex("bg/tile_" + tile)
-	r.stretch_mode = TextureRect.STRETCH_TILE
+	var g := Gradient.new()
+	g.set_color(0, top)
+	g.set_color(1, bottom)
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_from = Vector2(0, 0)
+	gt.fill_to = Vector2(0, 1)
+	gt.width = 4
+	gt.height = 256
+	r.texture = gt
+	r.stretch_mode = TextureRect.STRETCH_SCALE
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
-	r.modulate = tint
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 

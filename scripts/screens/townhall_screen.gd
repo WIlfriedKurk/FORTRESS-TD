@@ -3,7 +3,8 @@ extends Control
 
 var main: Control
 var body: Control
-var tab := "gacha"                 # gacha | combat | eco
+var tab := "gacha"                 # gacha | fusion | combat | eco
+var fusion_msg := ""
 var talent_selected := ""
 
 const RARITY := {
@@ -38,8 +39,11 @@ var multi_summary: Label
 const RARITY_ORDER := ["Légendaire", "Épique", "Rare", "Commun"]
 
 
+var view := {}
+
+
 func _ready() -> void:
-	add_child(UI.background("planks"))
+	view = World3D_Kit.room_view(self, "hall", Vector3(0, -3.5, 3.0), Vector3(0, 14, 2.4), 60.0, "night", 0.5)
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]:
@@ -55,7 +59,7 @@ func _ready() -> void:
 
 func _on_changed() -> void:
 	# The talent trees refresh themselves; rebuilding would reset their selection.
-	if phase == "idle" and tab == "gacha":
+	if phase == "idle" and tab in ["gacha", "fusion"]:
 		_build()
 
 
@@ -73,12 +77,15 @@ func _build() -> void:
 	var t := UI.label("HÔTEL DE VILLE", 24, UI.ACCENT)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	head.add_child(UI.tabs([["gacha", "Gacha", "icons/chest"], ["combat", "Talents combat", "icons/elem_feu"],
-		["eco", "Talents économie", "icons/coin"]], tab, _set_tab, 17, 40))
+	var n_merge: int = GS.merges_available().size()
+	head.add_child(UI.tabs([["gacha", "Invocations", "icons/chest"], ["fusion", "Fusion" + (" (%d)" % n_merge if n_merge > 0 else ""), "icons/star"],
+		["combat", "Talents combat", "icons/elem_feu"], ["eco", "Talents économie", "icons/coin"]], tab, _set_tab, 17, 40))
 	head.add_child(main.help_button("taverne" if tab == "gacha" else "talents"))
 	body.add_child(head)
 	if tab == "gacha":
 		_build_gacha()
+	elif tab == "fusion":
+		_build_fusion()
 	else:
 		var tree := preload("res://scripts/panels/talent_tree.gd").new()
 		tree.nodes = Data.TALENT_TREE if tab == "combat" else Data.TALENT_TREE_ECO
@@ -92,6 +99,98 @@ func _set_tab(t: String) -> void:
 		return
 	tab = t
 	talent_selected = ""
+	_build()
+
+
+# --- Fusion --------------------------------------------------------------------------------
+func _build_fusion() -> void:
+	var info := UI.label("3 unités du même type et avec les mêmes étoiles fusionnent en 1 unité avec une étoile de plus : "
+		+ "+%d %% PV et dégâts par étoile (3 étoiles max). Elle garde le meilleur niveau des trois ; "
+		% roundi(Data.STAR_BONUS * 100) + "les objets des deux autres reviennent à l'inventaire.", 15, UI.TEXT)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_child(info)
+	var bar := UI.hbox(12)
+	var all := UI.button("Tout fusionner", _merge_all, UI.ACCENT, 18, not GS.merges_available().is_empty())
+	all.custom_minimum_size = Vector2(220, 46)
+	all.tooltip_text = "Fait toutes les fusions possibles (les unités au repos dans la tour ne comptent pas)."
+	bar.add_child(all)
+	var msg := UI.label(fusion_msg, 16, UI.GOOD)
+	msg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.add_child(msg)
+	body.add_child(bar)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(grid)
+	for t in Data.UNIT_TYPES:
+		grid.add_child(_fusion_card(t))
+
+
+func _fusion_card(type: String) -> Control:
+	var p := UI.panel(UI.PANEL_DARK, Color.TRANSPARENT, 12)
+	p.custom_minimum_size = Vector2(388, 0)
+	var v := UI.vbox(6)
+	p.add_child(v)
+	var head := UI.hbox(8)
+	head.add_child(Art.rect(Art.unit_of({"type": type, "element": "feu"}), 44))
+	var rar: Array = RARITY[type]
+	var hv := UI.vbox(0)
+	hv.add_child(UI.label(Data.UNIT_TYPES[type]["name"], 20, rar[1]))
+	hv.add_child(UI.label("%d unité(s)" % GS.units.filter(func(u): return u["type"] == type).size(), 13, UI.TEXT_DIM))
+	head.add_child(hv)
+	v.add_child(head)
+	for st in range(1, Data.MAX_STARS):
+		var c: Array = GS.merge_candidates(type, st)
+		var row := UI.hbox(8)
+		row.add_child(UI.stars(st, 14, true))
+		var prog := UI.bar(mini(c.size(), Data.MERGE_COUNT), Data.MERGE_COUNT, UI.ACCENT if c.size() >= Data.MERGE_COUNT else Color("#8a7a5a"), 90, 10)
+		prog.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(prog)
+		row.add_child(UI.label("%d / %d" % [c.size(), Data.MERGE_COUNT], 14, UI.TEXT))
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(sp)
+		var ok := c.size() >= Data.MERGE_COUNT
+		var b := UI.button("Fusionner", _merge.bind(type, st), UI.GOOD if ok else UI.PANEL_LIGHT, 15, ok)
+		var best := 0
+		for u in c:
+			best = maxi(best, GS.unit_level(u))
+		b.tooltip_text = ("Donne 1 %s %d étoiles niv. %d" % [Data.UNIT_TYPES[type]["name"], st + 1, best]) if ok \
+			else "Il faut %d %s %d étoile(s) (hors unités au repos)." % [Data.MERGE_COUNT, Data.UNIT_TYPES[type]["name"], st]
+		row.add_child(b)
+		v.add_child(row)
+	var top := GS.units.filter(func(u): return u["type"] == type and GS.unit_stars(u) == Data.MAX_STARS).size()
+	if top > 0:
+		v.add_child(UI.label("%d au maximum (3 étoiles)" % top, 13, UI.ACCENT))
+	return p
+
+
+func _merge(type: String, stars: int) -> void:
+	var u := GS.merge_units(type, stars)
+	if u.is_empty():
+		Sfx.play("error")
+		return
+	Sfx.play("rare")
+	Sfx.play("anvil", -6.0)
+	fusion_msg = "%s fusionné : %d étoiles, niveau %d !" % [GS.unit_name(u), GS.unit_stars(u), GS.unit_level(u)]
+	_build()
+
+
+func _merge_all() -> void:
+	var n := 0
+	var guard := 0
+	while not GS.merges_available().is_empty() and guard < 100:
+		var m: Dictionary = GS.merges_available()[0]
+		GS.merge_units(m["type"], m["stars"])
+		n += 1
+		guard += 1
+	Sfx.play("rare" if n > 0 else "error")
+	fusion_msg = "%d fusion(s) faite(s) !" % n if n > 0 else ""
 	_build()
 
 
@@ -124,7 +223,7 @@ func _build_gacha() -> void:
 	single.visible = multi.is_empty()
 	rv.add_child(single)
 	rv = single
-	rv.add_child(UI.label("GACHA", 30, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	rv.add_child(UI.label("INVOCATION", 30, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
 	chest = Art.rect(Art.icon("chest"), 150)
 	chest.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	chest.pivot_offset = Vector2(75, 75)
@@ -138,7 +237,7 @@ func _build_gacha() -> void:
 		var s := UI.slot(null, "", "", px)
 		s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if i == 2:
-			s.add_theme_stylebox_override("panel", UI.tex_box("btn_gold_normal", 9, 6))
+			s.add_theme_stylebox_override("panel", UI.plate(true, 6))
 		else:
 			s.modulate = Color(1, 1, 1, 0.5 if i % 4 == 0 else 0.8)
 		strip_row.add_child(s)
@@ -169,21 +268,21 @@ func _build_gacha() -> void:
 	# Ways to pay: coins (price rises), free pack, pearl.
 	var buy := UI.hbox(12)
 	buy.alignment = BoxContainer.ALIGNMENT_CENTER
-	var b: Button = main.icon_button(Art.icon("coin"), "Tirage : %d" % GS.gacha_cost(), _pull.bind("coins"), 30, UI.ACCENT, 20)
+	var b: Button = main.icon_button(Art.icon("coin"), "Invoquer : %d" % GS.gacha_cost(), _pull.bind("coins"), 30, UI.ACCENT, 20)
 	b.custom_minimum_size = Vector2(250, 60)
 	b.disabled = GS.coins < GS.gacha_cost() or phase != "idle"
 	buy.add_child(b)
-	var fb: Button = main.icon_button(Art.icon("chest"), "Pack gratuit x%d" % GS.free_pulls, _pull.bind("free"), 30,
+	var fb: Button = main.icon_button(Art.icon("chest"), "Offerte x%d" % GS.free_pulls, _pull.bind("free"), 30,
 		UI.GOOD if GS.free_pulls > 0 else UI.PANEL_LIGHT, 18)
 	fb.custom_minimum_size = Vector2(230, 60)
 	fb.disabled = GS.free_pulls <= 0 or phase != "idle"
-	fb.tooltip_text = "Un pack gratuit est offert à chaque tribut payé."
+	fb.tooltip_text = "Une invocation est offerte à chaque tribut payé."
 	buy.add_child(fb)
 	var pb: Button = main.icon_button(Art.icon("pearl"), "Perle x1  (%d)" % GS.pearls, _pull.bind("pearl"), 30,
 		Color("#b48cff") if GS.pearls > 0 else UI.PANEL_LIGHT, 18)
 	pb.custom_minimum_size = Vector2(200, 60)
 	pb.disabled = GS.pearls <= 0 or phase != "idle"
-	pb.tooltip_text = "Les perles tombent parfois des ennemis vaincus. Une perle = un tirage."
+	pb.tooltip_text = "Les perles tombent parfois des ennemis vaincus. Une perle = une invocation."
 	buy.add_child(pb)
 	left.add_child(buy)
 	# Several at once: x10 and everything, for pearls and free packs.
@@ -198,7 +297,7 @@ func _build_gacha() -> void:
 	pall.custom_minimum_size = Vector2(230, 42)
 	pall.tooltip_text = "Utilise toutes tes perles en une seule invocation."
 	many.add_child(pall)
-	var fall := UI.button("Tous les packs (%d)" % GS.free_pulls, _pull_many.bind("free", GS.free_pulls), UI.GOOD, 16,
+	var fall := UI.button("Toutes les offertes (%d)" % GS.free_pulls, _pull_many.bind("free", GS.free_pulls), UI.GOOD, 16,
 		GS.free_pulls >= 2 and phase == "idle")
 	fall.custom_minimum_size = Vector2(210, 42)
 	many.add_child(fall)
@@ -213,7 +312,7 @@ func _build_gacha() -> void:
 	var odds := UI.panel(UI.PANEL)
 	var ov := UI.vbox(6)
 	odds.add_child(ov)
-	ov.add_child(UI.header("Taux de tirage", "icons/stat_mag"))
+	ov.add_child(UI.header("Chances d'invocation", "icons/stat_mag"))
 	var total := 0
 	for o in Data.GACHA_ODDS:
 		total += o[1]
@@ -234,16 +333,29 @@ func _build_gacha() -> void:
 	var troop := UI.panel(UI.PANEL)
 	var tv := UI.vbox(6)
 	troop.add_child(tv)
-	tv.add_child(UI.header("Ta troupe (%d)" % GS.units.size(), "units/chevalier"))
+	# Units still being revealed are not counted yet: the troop must not spoil the draw.
+	var hidden := _hidden_ids()
+	tv.add_child(UI.header("Ta troupe (%d)" % (GS.units.size() - hidden.size()), "units/chevalier"))
 	var tg := UI.hbox(6)
 	for t in Data.UNIT_TYPES:
 		var n := 0
 		for u in GS.units:
-			if u["type"] == t:
+			if u["type"] == t and not (u["id"] in hidden):
 				n += 1
 		tg.add_child(UI.slot(Art.unit(t), "x%d" % n, Data.UNIT_TYPES[t]["name"], 40))
 	tv.add_child(tg)
 	right.add_child(troop)
+
+
+## Ids of the units drawn but not revealed yet.
+func _hidden_ids() -> Array:
+	var out: Array = []
+	if phase in ["shake", "spin"] and not roll_result.is_empty():
+		out.append(roll_result["id"])
+	if phase == "multi":
+		for i in range(multi_shown, multi.size()):
+			out.append(multi[i]["id"])
+	return out
 
 
 func _show_strip(center: int) -> void:
@@ -260,11 +372,10 @@ func _pull(mode: String) -> void:
 	if u.is_empty():
 		Sfx.play("error")
 		return
-	roll_result = {}
+	roll_result = u
 	phase = "shake"
 	phase_t = 0.0
 	_build()
-	roll_result = u
 	Sfx.play("hit", -6.0)
 
 
@@ -349,7 +460,11 @@ func _multi_summary() -> String:
 	for t in Data.UNIT_TYPES:
 		if by_type.has(t):
 			types.append("%s x%d" % [Data.UNIT_TYPES[t]["name"], by_type[t]])
-	return "  |  ".join(parts) + "\n" + ", ".join(types)
+	var txt := "  |  ".join(parts) + "\n" + ", ".join(types)
+	var merges: int = GS.merges_available().size()
+	if merges > 0:
+		txt += "\n%d fusion%s possible%s : onglet Fusion" % [merges, "s" if merges > 1 else "", "s" if merges > 1 else ""]
+	return txt
 
 
 func _reveal_next() -> void:
@@ -407,6 +522,7 @@ func skip_animation() -> void:
 
 func _process(delta: float) -> void:
 	time += delta
+	World3D_Kit.drift(view, time, 0.15)
 	if chest and is_instance_valid(chest) and phase == "idle" and chest.visible:
 		chest.rotation = sin(time * 2.0) * 0.04
 	if phase == "multi":
@@ -465,7 +581,7 @@ func _process(delta: float) -> void:
 
 
 # --- Keyboard (called by main) -------------------------------------------------------------
-const TABS := ["gacha", "combat", "eco"]
+const TABS := ["gacha", "fusion", "combat", "eco"]
 
 
 func handle_key(k: InputEventKey) -> bool:

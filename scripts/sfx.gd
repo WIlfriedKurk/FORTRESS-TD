@@ -56,12 +56,20 @@ func _play(n: String, volume_db: float, pitch_var: float) -> void:
 			return
 
 
+## Each music "family" alternates between its tracks when one ends.
+const FAMILIES := {"music_town": ["music_town", "music_town2"], "music_battle": ["music_battle", "music_battle2"],
+	"music_tower": ["music_tower"]}
+var family_idx := 0
+
+
 static func music_play(n: String) -> void:
 	if inst == null or inst.music_name == n:
 		return
 	inst.music_name = n
 	inst.apply_volume()
-	inst.music.stream = inst._stream(n)
+	var list: Array = FAMILIES.get(n, [n])
+	inst.family_idx = randi() % list.size()
+	inst.music.stream = inst._stream(list[inst.family_idx])
 	if not muted and Settings.music_on:
 		inst.music.play()
 
@@ -79,6 +87,10 @@ static func toggle_mute() -> void:
 
 
 func _on_music_finished() -> void:
+	var list: Array = FAMILIES.get(music_name, [music_name])
+	if list.size() > 1:
+		family_idx = (family_idx + 1) % list.size()
+		music.stream = _stream(list[family_idx])
 	if not muted and Settings.music_on and music.stream:
 		music.play()
 

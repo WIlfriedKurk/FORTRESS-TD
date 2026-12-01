@@ -9,6 +9,7 @@ const SCREENS := {
 	"forge": preload("res://scripts/screens/forge_screen.gd"),
 	"hotel": preload("res://scripts/screens/townhall_screen.gd"),
 	"porte": preload("res://scripts/screens/combat_screen.gd"),
+	"tour": preload("res://scripts/screens/combat_screen.gd"),
 }
 const HUD_HEIGHT := 64
 
@@ -43,18 +44,19 @@ const SHORTCUTS := [
 	["Échap", "Fermer la fenêtre, revenir à la ville, ou ouvrir le menu pause"],
 	["Retour", "Revenir à la ville"],
 	["V  M  S  F  H  P", "Ville, Mine, Scierie, Forge, Hôtel de ville, Porte"],
-	["T  /  G", "Arbre de talent  /  Gacha"],
-	["C  /  I  /  E", "Citoyens  /  Inventaire  /  Expéditions"],
+	["T  /  G", "Talents  /  Invocations"],
+	["C  /  I  /  E", "Citoyens  /  Inventaire  /  La tour"],
 	["Tab", "Onglet suivant (Maj + Tab : précédent)"],
-	["Espace / Entrée", "Porte : lancer le combat, puis pause  |  Gacha : tirer"],
-	["1  2  3", "Vitesse du combat"],
+	["Espace / Entrée", "Porte : lancer le combat, puis pause  |  Invocations : invoquer"],
+	["1  2  3  4", "Vitesse du combat"],
+	["A", "Porte : placement automatique des défenseurs"],
 	["F1", "Aide de l'écran"],
 	["N", "Couper / remettre le son"],
 	["F11", "Plein écran"],
 ]
 const SCREEN_KEYS := {KEY_V: "town", KEY_M: "mine", KEY_S: "scierie", KEY_F: "forge", KEY_H: "hotel", KEY_P: "porte"}
 const HELP_OF := {"town": "ville", "mine": "mine", "scierie": "scierie", "forge": "forge", "hotel": "taverne",
-	"porte": "porte"}
+	"porte": "porte", "tour": "tour"}
 
 
 func _ready() -> void:
@@ -105,6 +107,7 @@ func _ready() -> void:
 	GS.changed.connect(_refresh_hud)
 	GS.changed.connect(func(): save_dirty = true)
 	GS.game_over.connect(_on_game_over)
+	GS.achievement.connect(_toast_achievement)
 	show_screen("title")
 
 
@@ -135,7 +138,7 @@ func _build_hud() -> void:
 	row.add_child(_hud_cell(Art.icon("soul"), "ÂMES", hud_souls))
 	hud_pearls = UI.label("", 24, Color("#f0e0f8"))
 	var pc := _hud_cell(Art.icon("pearl"), "PERLES", hud_pearls)
-	pc.tooltip_text = "Perles : un tirage gratuit au gacha chacune. Packs gratuits : un par tribut payé."
+	pc.tooltip_text = "Perles : une invocation gratuite chacune. Invocations offertes : une par tribut payé."
 	row.add_child(pc)
 	# Resources gained per turn (last turn's real production; tooltip shows the estimate).
 	var prod_cell := UI.hbox(4)
@@ -146,8 +149,8 @@ func _build_hud() -> void:
 	pv.add_child(UI.label("PAR TOUR", 12, UI.TEXT_DIM))
 	hud_prod = GridContainer.new()
 	hud_prod.columns = 3
-	hud_prod.add_theme_constant_override("h_separation", 6)
-	hud_prod.add_theme_constant_override("v_separation", -4)
+	hud_prod.add_theme_constant_override("h_separation", 10)
+	hud_prod.add_theme_constant_override("v_separation", -6)
 	hud_prod.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(hud_prod)
 	prod_cell.add_child(pv)
@@ -195,7 +198,7 @@ func _toggle_mute() -> void:
 func _refresh_hud() -> void:
 	hud_turn.text = str(GS.turn)
 	_fill_hud_production()
-	hud_pearls.text = "%d" % GS.pearls + ("  +%d pack" % GS.free_pulls if GS.free_pulls > 0 else "")
+	hud_pearls.text = "%d" % GS.pearls + ("  +%d offerte" % GS.free_pulls if GS.free_pulls > 0 else "")
 	_count("coins", hud_coins, GS.coins)
 	_count("souls", hud_souls, GS.souls)
 	var o := GS.current_objective()
@@ -254,7 +257,8 @@ func _fill_hud_production() -> void:
 	for r in ["pierre", "fer", "diamant", "chene", "bouleau", "multicolore"]:
 		var n: int = GS.last_production.get(r, 0)
 		var shown := n if not GS.last_production.is_empty() else roundi(est.get(r, 0.0))
-		var il := UI.icon_label(Art.resource(r), "+%d" % shown, 13, UI.GOOD if shown > 0 else UI.TEXT_DIM, 16)
+		var il := UI.icon_label(Art.resource(r), "+%d" % shown, 15, UI.GOOD if shown > 0 else UI.TEXT_DIM, 24)
+		il.add_theme_constant_override("separation", 3)
 		il.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hud_prod.add_child(il)
 
@@ -328,6 +332,10 @@ func _count(key: String, label: Label, target: int) -> void:
 
 
 func show_screen(screen: String) -> void:
+	# Leaving during an invocation reveals it first (the draw is already paid): press again to leave.
+	if current and is_instance_valid(current) and screen != current_name and current.has_method("is_animating") 			and current.is_animating():
+		current.skip_animation()
+		return
 	# Quick fade from dark into the new screen.
 	if fade and is_inside_tree():
 		fade.color.a = 0.85
@@ -345,10 +353,12 @@ func show_screen(screen: String) -> void:
 	current.set("main", self)
 	if screen == "mine" or screen == "scierie":
 		current.set("building", screen)
+	if screen == "tour":
+		current.set("mode", "tower")
 	screen_root.add_child(current)
 	hud.visible = screen != "title"
 	screen_root.offset_top = 0 if screen == "title" else HUD_HEIGHT
-	if screen != "porte":
+	if screen != "porte" and screen != "tour":
 		Sfx.music_play("music_town")
 	if mute_btn:
 		var ic := mute_btn.find_children("*", "TextureRect", true, false)
@@ -387,6 +397,8 @@ func icon_button(t: Texture2D, text: String, callback: Callable, icon_px: float 
 	h.add_child(ic)
 	if text != "":
 		var l := UI.label(text, size, Color("#3a2408") if color.is_equal_approx(UI.ACCENT) else UI.TEXT)
+		if color.is_equal_approx(UI.ACCENT):
+			l.add_theme_constant_override("outline_size", 0)
 		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h.add_child(l)
@@ -487,7 +499,7 @@ static func key_digit(k: InputEventKey) -> int:
 
 
 func _in_battle() -> bool:
-	return current_name == "porte" and current and current.get("phase") in ["battle", "won"]
+	return current_name in ["porte", "tour"] and current and current.get("phase") in ["battle", "won"]
 
 
 func _handle_key(k: InputEventKey) -> bool:
@@ -547,7 +559,7 @@ func _handle_key(k: InputEventKey) -> bool:
 			open_chest()
 			return true
 		KEY_E:
-			open_expeditions()
+			open_tower()
 			return true
 	return false
 
@@ -627,7 +639,8 @@ func open_pause() -> void:
 		["Options", open_options, UI.PANEL_LIGHT, true, ""],
 		["Raccourcis clavier", open_shortcuts, UI.PANEL_LIGHT, true, ""],
 		["Aide de cet écran", open_help.bind(_help_section()), UI.PANEL_LIGHT, true, ""],
-		["Tutoriel", open_tutorial, UI.PANEL_LIGHT, true, ""],
+		["Guide illustré", open_tutorial, UI.PANEL_LIGHT, true, ""],
+		["Succès (%d/%d)" % [GS.achievements.size(), Data.ACHIEVEMENTS.size()], open_achievements, UI.PANEL_LIGHT, true, ""],
 		["Menu principal", _to_title, UI.PANEL_LIGHT, not in_battle, "Termine d'abord le combat."],
 		["Quitter le jeu", _quit, UI.BAD, true, ""],
 	]
@@ -686,9 +699,11 @@ func open_citizens() -> void:
 	open_overlay("CITOYENS", p)
 
 
-func open_expeditions() -> void:
-	var p := preload("res://scripts/panels/expedition_panel.gd").new()
-	open_overlay("EXPÉDITIONS", p)
+func open_tower() -> void:
+	if GS.tower_done():
+		Sfx.play("error")
+		return
+	show_screen("tour")
 
 
 func open_chest() -> void:
@@ -715,14 +730,68 @@ func make_bottom_tabs(extra: Array = []) -> Control:
 	k.custom_minimum_size = Vector2(240, 58)
 	k.tooltip_text = "Inventaire (I)"
 	row.add_child(k)
-	var ex := icon_button(Art.tex("res/fer"), "EXPÉDITIONS", open_expeditions, 36)
-	ex.custom_minimum_size = Vector2(240, 58)
-	ex.tooltip_text = "Envoyer des unités explorer (E)"
-	if not GS.expeditions.is_empty():
-		ex.tooltip_text += "
-%d expédition(s) en route" % GS.expeditions.size()
-	row.add_child(ex)
+	var tw := icon_button(Art.enemy("slime"), "LA TOUR", open_tower, 36)
+	tw.custom_minimum_size = Vector2(240, 58)
+	tw.tooltip_text = "La tour aux 30 étages (E)
+Étage %d / %d" % [mini(GS.tower_floor, Data.TOWER_FLOORS), Data.TOWER_FLOORS]
+	var why := GS.tower_block_reason()
+	if why != "":
+		tw.tooltip_text += "
+" + why
+	row.add_child(tw)
 	return bar
+
+
+## Achievements list (from the pause menu).
+func open_achievements() -> void:
+	var v := UI.vbox(6)
+	v.custom_minimum_size = Vector2(640, 0)
+	v.add_child(UI.label("%d succès sur %d dans cette partie. Chacun rapporte une petite récompense." % [GS.achievements.size(),
+		Data.ACHIEVEMENTS.size()], 14, UI.TEXT_DIM))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 6)
+	for a in Data.ACHIEVEMENTS:
+		var done: bool = a["key"] in GS.achievements
+		var p := UI.panel(UI.PANEL_DARK, Color.TRANSPARENT, 8)
+		p.custom_minimum_size.x = 310
+		var h := UI.hbox(8)
+		p.add_child(h)
+		h.add_child(Art.rect(Art.icon("check" if done else "lock"), 22))
+		var tv := UI.vbox(0)
+		tv.add_child(UI.label(a["name"], 15, UI.ACCENT if done else UI.TEXT))
+		var d := UI.label(a["desc"] + "  -  " + GS.reward_text(a["reward"]), 12, UI.GOOD if done else UI.TEXT_DIM)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.custom_minimum_size.x = 260
+		tv.add_child(d)
+		h.add_child(tv)
+		g.add_child(p)
+	v.add_child(g)
+	open_overlay("SUCCÈS", v)
+
+
+## Small golden notice at the top when an achievement is unlocked.
+func _toast_achievement(key: String) -> void:
+	var a: Dictionary = GS.achievement_def(key)
+	if a.is_empty() or not is_inside_tree():
+		return
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UI.plate(true, 10))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := UI.hbox(10)
+	p.add_child(h)
+	h.add_child(Art.rect(Art.icon("star"), 28))
+	h.add_child(UI.label("SUCCÈS : %s  (%s)" % [a["name"], GS.reward_text(a["reward"])], 17, UI.ACCENT))
+	add_child(p)
+	p.position = Vector2(640 - 260, 560)
+	p.modulate.a = 0.0
+	Sfx.play("rare", -4.0)
+	var tw := p.create_tween()
+	tw.tween_property(p, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(3.0)
+	tw.tween_property(p, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(p.queue_free)
 
 
 func _on_game_over(reason: String) -> void:
@@ -730,12 +799,13 @@ func _on_game_over(reason: String) -> void:
 	Records.note_turn(GS.turn)
 	set_battle_pause(false)
 	Sfx.play("defeat")
-	var v := UI.vbox(16)
-	v.custom_minimum_size = Vector2(520, 0)
+	var v := UI.vbox(12)
+	v.custom_minimum_size = Vector2(600, 0)
 	var l := UI.label(reason, 18)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(l)
-	v.add_child(UI.label("Tours survécus : %d" % GS.turn, 18, UI.TEXT_DIM))
+	v.add_child(UI.label("Tours survécus : %d  (difficulté %s)" % [GS.turn, GS.diff()["name"]], 18, UI.TEXT_DIM))
+	v.add_child(_run_summary())
 	if Records.new_best:
 		v.add_child(UI.icon_label(Art.icon("check"), "NOUVEAU RECORD : tour %d !" % Records.best_turn, 20, UI.ACCENT, 28))
 	else:
@@ -744,6 +814,33 @@ func _on_game_over(reason: String) -> void:
 	v.add_child(UI.button("Menu principal", show_screen.bind("title")))
 	# Defer so the screen that triggered it can finish its frame first.
 	open_overlay.call_deferred("FIN DE PARTIE", v, show_screen.bind("title"))
+
+
+## End-of-game summary: what this game was.
+func _run_summary() -> Control:
+	var st: Dictionary = GS.stats
+	var box := UI.vbox(6)
+	box.add_child(UI.header("Bilan de la partie", "icons/star", 16))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 30)
+	g.add_theme_constant_override("v_separation", 4)
+	var rows := [
+		["Ennemis vaincus", str(st.get("kills", 0))], ["Boss vaincus", str(st.get("bosses", 0))],
+		["Tributs payés", str(GS.objective_index - 1)], ["Unités recrutées", str(st.get("recruited", 0))],
+		["Unités perdues", str(st.get("lost", 0))], ["Fusions", str(st.get("merges", 0))],
+		["Objets fabriqués", str(st.get("crafted", 0))], ["Étage de la tour", "%d / %d" % [GS.tower_best, Data.TOWER_FLOORS]],
+		["Reliques", str(GS.relics.size())], ["Succès", "%d / %d" % [GS.achievements.size(), Data.ACHIEVEMENTS.size()]],
+	]
+	for r in rows:
+		g.add_child(UI.label(r[0], 14, UI.TEXT_DIM))
+		g.add_child(UI.label(r[1], 14, UI.ACCENT))
+	box.add_child(g)
+	var best: Dictionary = st.get("best", {})
+	if not best.is_empty():
+		box.add_child(UI.icon_label(Art.unit_of({"type": best["type"], "element": best["element"]}),
+			"Meilleure unité : %s niv.%d, %d ennemis vaincus" % [best["name"], best["level"], best["kills"]], 15, UI.TEXT, 34))
+	return box
 
 
 func restart() -> void:
@@ -776,42 +873,70 @@ func open_help(section: String) -> void:
 		h.add_child(l)
 		v.add_child(h)
 	if section == "ville":
-		v.add_child(UI.button("Revoir le tutoriel", open_tutorial, UI.PANEL_LIGHT, 16))
+		v.add_child(UI.button("Revoir le guide", open_tutorial, UI.PANEL_LIGHT, 16))
+	if Help.GUIDE_OF.has(section):
+		var gb := UI.button("Voir la page du guide illustré", open_tutorial.bind(Help.GUIDE_OF[section]), UI.ACCENT, 15)
+		gb.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(gb)
 	open_overlay("? " + s["title"], v)
 
 
+## The illustrated guide: chapter list on the left (click to jump), the page on the right.
 func open_tutorial(page: int = 0) -> void:
-	tut_page = page
-	var p: Dictionary = Help.TUTORIAL[page]
-	var v := UI.vbox(14)
-	v.custom_minimum_size = Vector2(620, 0)
-	var ic := Art.rect(Art.tex(p["icon"]), 150)
-	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(ic)
-	v.add_child(UI.label(p["title"], 28, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
-	var l := UI.label(p["text"], 18, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 600
-	v.add_child(l)
-	var dots := UI.hbox(8)
-	dots.alignment = BoxContainer.ALIGNMENT_CENTER
+	tut_page = clampi(page, 0, Help.TUTORIAL.size() - 1)
+	var p: Dictionary = Help.TUTORIAL[tut_page]
+	var root := UI.hbox(16)
+	# Chapters.
+	var idx := UI.vbox(4)
+	idx.custom_minimum_size.x = 190
+	idx.add_child(UI.label("Chapitres", 15, UI.TEXT_DIM))
 	for i in Help.TUTORIAL.size():
-		var d := ColorRect.new()
-		d.custom_minimum_size = Vector2(12, 12)
-		d.color = UI.ACCENT if i == page else Color(1, 1, 1, 0.25)
-		dots.add_child(d)
-	v.add_child(dots)
-	var nav := UI.hbox(12)
-	nav.alignment = BoxContainer.ALIGNMENT_CENTER
-	if page > 0:
-		nav.add_child(UI.button("< Précédent", open_tutorial.bind(page - 1), UI.PANEL_LIGHT, 18))
-	v.add_child(UI.label("Flèches ou Entrée pour avancer, Échap pour fermer", 12, UI.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
-	if page < Help.TUTORIAL.size() - 1:
-		nav.add_child(UI.button("Suivant >", open_tutorial.bind(page + 1), UI.ACCENT, 18))
+		var b := UI.button("%d. %s" % [i + 1, Help.TUTORIAL[i]["chapter"]], open_tutorial.bind(i),
+			UI.ACCENT if i == tut_page else UI.PANEL_LIGHT, 14)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size.y = 32
+		idx.add_child(b)
+	root.add_child(idx)
+	# Page.
+	var v := UI.vbox(10)
+	v.custom_minimum_size = Vector2(560, 0)
+	root.add_child(v)
+	if p.has("anim"):
+		var clip := preload("res://scripts/panels/guide_clip.gd").new()
+		clip.clip = p["anim"]
+		clip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(clip)
 	else:
-		nav.add_child(UI.button("C'est parti !", _end_tutorial, UI.ACCENT, 18))
+		var ic := Art.rect(Art.tex(p["icon"]), 150)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ic)
+	v.add_child(UI.label(p["title"], 26, UI.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	var l := UI.label(p["text"], 17, UI.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 550
+	v.add_child(l)
+	var nav := UI.hbox(10)
+	nav.alignment = BoxContainer.ALIGNMENT_CENTER
+	nav.add_child(UI.button("< Précédent", open_tutorial.bind(tut_page - 1), UI.PANEL_LIGHT, 16, tut_page > 0))
+	if tut_page < Help.TUTORIAL.size() - 1:
+		nav.add_child(UI.button("Suivant >", open_tutorial.bind(tut_page + 1), UI.ACCENT, 16))
+	else:
+		nav.add_child(UI.button("C'est parti !", _end_tutorial, UI.ACCENT, 16))
+	nav.add_child(UI.button("Fermer le guide", _end_tutorial, UI.PANEL_LIGHT, 14))
 	v.add_child(nav)
-	open_overlay("TUTORIEL  %d / %d" % [page + 1, Help.TUTORIAL.size()], v, _end_tutorial, "tutorial")
+	var opt := UI.button("Au début de chaque partie : %s" % ("afficher" if Settings.guide_each_game else "ne pas afficher"),
+		_toggle_guide_each_game, UI.PANEL_LIGHT, 12)
+	opt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(opt)
+	v.add_child(UI.label("Flèches : page précédente / suivante  -  Échap : fermer  -  retrouve le guide dans le menu (Échap)", 11,
+		UI.TEXT_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	open_overlay("GUIDE  %d / %d" % [tut_page + 1, Help.TUTORIAL.size()], root, _end_tutorial, "tutorial")
+
+
+func _toggle_guide_each_game() -> void:
+	Settings.guide_each_game = not Settings.guide_each_game
+	Settings.save()
+	open_tutorial(tut_page)
 
 
 func _end_tutorial() -> void:
@@ -854,7 +979,7 @@ func open_options() -> void:
 	fs.add_theme_font_size_override("font_size", 18)
 	fs.toggled.connect(func(on: bool): Settings.fullscreen = on; Settings.apply_video())
 	v.add_child(fs)
-	v.add_child(UI.button("Revoir le tutoriel", open_tutorial, UI.PANEL_LIGHT, 16))
+	v.add_child(UI.button("Revoir le guide", open_tutorial, UI.PANEL_LIGHT, 16))
 	v.add_child(UI.button("Enregistrer", _save_options, UI.ACCENT, 18))
 	open_overlay("OPTIONS", v, Settings.save)
 
@@ -903,7 +1028,7 @@ ATK %d SPD %d MAG %d" % [GS.unit_name(u), GS.unit_level(u), note,
 		b.add_child(badge)
 		grid.add_child(b)
 	if free.is_empty():
-		grid.add_child(UI.label("Aucun citoyen libre. Recrute au gacha ou retire une unité d'un bâtiment.", 16, UI.TEXT_DIM))
+		grid.add_child(UI.label("Aucun citoyen libre. Invoque des unités à l'hôtel de ville ou retire une unité d'un bâtiment.", 16, UI.TEXT_DIM))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(850, 420)
 	scroll.add_child(grid)

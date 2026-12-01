@@ -160,7 +160,7 @@ func _run() -> void:
 	await _snap(out, "4_citizens.png")
 	for i in 3:
 		gs.add_unit(["archer", "chevalier", "mage"][i])
-	main.open_expeditions()
+	main.open_tower()
 	await _snap(out, "6_expeditions.png")
 	main.close_overlay()
 	gs.turn = 12

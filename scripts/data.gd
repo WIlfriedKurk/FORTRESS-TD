@@ -70,12 +70,12 @@ const EQUIP := {
 	"baton": {"name": "Bâton", "stat": "mag", "values": [2, 5, 9], "mine": 1, "saw": 4},
 }
 const STRUCTURES := {
-	"barricade": {"name": "Barricade", "hp": [80, 180, 360], "mine": 1, "saw": 4,
-		"zone": "field", "desc": "Bloque les ennemis"},
-	"tour": {"name": "Tourelle", "atk": [6, 12, 20], "mine": 4, "saw": 2,
-		"zone": "wall", "desc": "Tire sur les ennemis"},
-	"soin": {"name": "Soin", "heal": [3, 6, 10], "mine": 2, "saw": 2,
-		"zone": "any", "desc": "Soigne sa grille"},
+	"barricade": {"name": "Barricade", "hp": [130, 300, 600], "mine": 1, "saw": 4,
+		"zone": "field", "desc": "Bloque les ennemis et leur renvoie 25 % des coups"},
+	"tour": {"name": "Tourelle", "atk": [12, 24, 42], "mine": 4, "saw": 2,
+		"zone": "wall", "desc": "Tire sur les ennemis (perce les armures, touche les volants)"},
+	"soin": {"name": "Soin", "heal": [5, 10, 16], "mine": 2, "saw": 2,
+		"zone": "any", "desc": "Soigne sa grille et répare un peu la porte"},
 }
 const UNIQUE_ITEMS := {
 	"pioche_2": {"name": "Pioche renforcée", "tier": 1, "res": {"pierre": 6, "chene": 6}, "coins": 30,
@@ -146,9 +146,9 @@ const TALENT_TREE := [
 		"pos": Vector2(0.73, 0.16), "parent": "for_heros", "icon": "icons/check", "cost": 2.2},
 	# Trunk: the gate and fight-changing tricks.
 	{"key": "epines", "name": "Porte à pointes", "desc": "Chaque ennemi qui frappe la porte subit 6 dégâts par niveau.", "max": 3,
-		"pos": Vector2(0.5, 0.64), "parent": "porte", "icon": "structures/barricade_2", "cost": 1.3},
+		"pos": Vector2(0.5, 0.665), "parent": "porte", "icon": "structures/barricade_2", "cost": 1.3},
 	{"key": "veterans", "name": "Vétérans", "desc": "+30 % d'expérience gagnée par les unités, par niveau.", "max": 3,
-		"pos": Vector2(0.5, 0.455), "parent": "epines", "icon": "icons/stat_atk", "cost": 1.5},
+		"pos": Vector2(0.5, 0.435), "parent": "epines", "icon": "icons/stat_atk", "cost": 1.5},
 	{"key": "affinite", "name": "Maîtrise des éléments", "desc": "Un élément favorable inflige +10 % de plus par niveau (x1,5 devient x1,6, x1,7...).", "max": 3,
 		"pos": Vector2(0.5, 0.215), "parent": "veterans", "icon": "icons/elem_feu", "cost": 1.8},
 	{"key": "precision", "name": "Coups précis", "desc": "+4 % de chance de coup critique par niveau (dégâts x2).", "max": 3,
@@ -173,6 +173,10 @@ const LEVEL_HP := 0.10      # +10 % PV per level above 1
 const LEVEL_DMG := 0.08     # +8 % dégâts per level above 1
 const XP_SURVIVE := 2       # surviving a defence
 const XP_KILL := 1          # each kill
+## Kills are shared: each survivor gets this part of all the kills of the fight (split between them),
+## the one who finished the enemy keeps a small bonus. So area damage dealers no longer take all the XP.
+const XP_SHARE := 0.7
+const XP_OWN := 0.3
 const XP_BOSS := 3          # bonus when the defence had a boss
 
 
@@ -185,23 +189,23 @@ static func xp_to_next(level: int) -> int:
 const TALENT_TREE_ECO := [
 	{"key": "or", "name": "Bourse royale", "desc": "+10 % pièces gagnées par ennemi, par niveau", "max": 5,
 		"pos": Vector2(0.5, 0.86), "parent": "", "icon": "icons/coin", "cost": 1.0},
-	{"key": "ames", "name": "Moisson d'âmes", "desc": "+10 % âmes gagnées par ennemi, par niveau", "max": 5,
-		"pos": Vector2(0.5, 0.5), "parent": "or", "icon": "icons/soul", "cost": 1.3},
-	{"key": "perle_luck", "name": "Chasseur de perles", "desc": "+2 % de chance qu'un ennemi lâche une perle", "max": 5,
-		"pos": Vector2(0.5, 0.16), "parent": "ames", "icon": "icons/pearl", "cost": 1.8},
+	{"key": "ames", "name": "Moisson d'âmes", "desc": "+5 % âmes gagnées par ennemi, par niveau. S'ouvre quand la Bourse royale est au maximum.", "max": 5,
+		"pos": Vector2(0.5, 0.5), "parent": "or", "req": 5, "icon": "icons/soul", "cost": 2.2},
+	{"key": "perle_luck", "name": "Chasseur de perles", "desc": "+1 % de chance qu'un ennemi lâche une perle, par niveau. Demande Moisson d'âmes niveau 3.", "max": 5,
+		"pos": Vector2(0.5, 0.16), "parent": "ames", "req": 3, "icon": "icons/pearl", "cost": 2.8},
 	{"key": "prod_mine", "name": "Mineurs experts", "desc": "MINE : +1 tirage de ressource par tour, par niveau", "max": 5,
 		"pos": Vector2(0.22, 0.62), "parent": "or", "icon": "res/pierre", "cost": 1.2},
 	{"key": "forge_eco", "name": "Maître forgeron", "desc": "FORGE : -8 % de ressources pour fabriquer, par niveau", "max": 5,
 		"pos": Vector2(0.1, 0.26), "parent": "prod_mine", "icon": "items/epee_2", "cost": 1.6},
 	{"key": "prod_scierie", "name": "Bûcherons experts", "desc": "SCIERIE : +1 tirage de ressource par tour, par niveau", "max": 5,
 		"pos": Vector2(0.78, 0.62), "parent": "or", "icon": "res/chene", "cost": 1.2},
-	{"key": "taverne_eco", "name": "Taverne réputée", "desc": "TAVERNE : -10 % sur le prix des tirages, par niveau", "max": 5,
+	{"key": "taverne_eco", "name": "Recruteurs réputés", "desc": "HÔTEL DE VILLE : les invocations coûtent 10 % de moins, par niveau", "max": 5,
 		"pos": Vector2(0.9, 0.26), "parent": "prod_scierie", "icon": "icons/chest", "cost": 1.6},
 	{"key": "ouvriers", "name": "Logements ouvriers", "desc": "+1 place d'ouvrier dans la MINE, la SCIERIE et la FORGE, par niveau", "max": 2,
 		"pos": Vector2(0.31, 0.3), "parent": "prod_mine", "icon": "units/paysan", "cost": 2.0},
 	{"key": "diplomatie", "name": "Diplomatie", "desc": "Le tribut royal coûte 6 % de moins, par niveau", "max": 3,
 		"pos": Vector2(0.69, 0.3), "parent": "prod_scierie", "icon": "town/hotel", "cost": 2.0},
-	{"key": "voie_marchand", "name": "Voie du Marchand", "desc": "VOIE : +25 % de pièces gagnées en combat et les tirages du gacha coûtent 15 % de moins.", "max": 1,
+	{"key": "voie_marchand", "name": "Voie du Marchand", "desc": "VOIE : +25 % de pièces gagnées en combat et les invocations coûtent 15 % de moins.", "max": 1,
 		"pos": Vector2(0.1, 0.86), "parent": "or", "req": 3, "group": "voie_eco", "icon": "icons/coin", "cost": 3.0},
 	{"key": "voie_ames", "name": "Pacte des âmes", "desc": "VOIE : +35 % d'âmes gagnées et chaque boss lâche 2 perles de plus.", "max": 1,
 		"pos": Vector2(0.9, 0.86), "parent": "or", "req": 3, "group": "voie_eco", "icon": "icons/soul", "cost": 3.0},
@@ -217,7 +221,7 @@ const GATE_HP_BASE := 150
 const GATE_HP_PER_LEVEL := 25
 
 # --- Enemies (doc order: gobelin, loup, orc, ogre) ------------------------------------
-const ENEMY_ORDER := ["gobelin", "loup", "orc", "ogre"]
+const ENEMY_ORDER := ["gobelin", "loup", "squelette", "orc", "vampire", "ogre"]
 const ENEMIES := {
 	"gobelin": {"name": "Gobelin", "hp": 24, "atk": 4, "speed": 40.0, "rate": 1.0, "coins": 3,
 		"souls": 1, "from_turn": 1, "radius": 20.0, "color": Color("#5fae4a")},
@@ -227,12 +231,19 @@ const ENEMIES := {
 		"souls": 2, "from_turn": 6, "radius": 26.0, "color": Color("#4f7a3a")},
 	"ogre": {"name": "Ogre", "hp": 200, "atk": 18, "speed": 22.0, "rate": 1.6, "coins": 16,
 		"souls": 4, "from_turn": 10, "radius": 38.0, "color": Color("#9a6a4a")},
+	# The undead arrive once the greenskins are all out (from turn 9).
+	"squelette": {"name": "Squelette", "hp": 24, "atk": 6, "speed": 42.0, "rate": 1.0, "coins": 4,
+		"souls": 1, "from_turn": 9, "radius": 20.0, "special": "reassemble", "faction": "undead",
+		"desc": "Se relève une fois après sa mort (à moitié de ses PV), sauf s'il est achevé par la magie."},
+	"vampire": {"name": "Vampire", "hp": 62, "atk": 8, "speed": 58.0, "rate": 0.9, "coins": 8,
+		"souls": 2, "from_turn": 11, "radius": 22.0, "special": "lifesteal", "faction": "undead",
+		"desc": "Rapide. Se soigne de 60 % des dégâts qu'il inflige."},
 	# Special enemies: each one breaks a rule of the basic fight.
 	"chaman": {"name": "Chaman gobelin", "hp": 30, "atk": 3, "speed": 28.0, "rate": 1.2, "coins": 6,
 		"souls": 2, "from_turn": 5, "radius": 20.0, "special": "heal", "heal": 8.0,
 		"desc": "Soigne les ennemis autour de lui. À abattre en premier !"},
 	"bombardier": {"name": "Gobelin bombardier", "hp": 26, "atk": 45, "speed": 48.0, "rate": 1.0, "coins": 5,
-		"souls": 2, "from_turn": 6, "radius": 20.0, "special": "explode",
+		"souls": 2, "from_turn": 7, "radius": 20.0, "special": "explode",
 		"desc": "Explose au contact : gros dégâts autour de lui."},
 	"archer_gob": {"name": "Gobelin archer", "hp": 22, "atk": 5, "speed": 38.0, "rate": 1.6, "coins": 5,
 		"souls": 2, "from_turn": 7, "radius": 20.0, "special": "ranged",
@@ -240,13 +251,43 @@ const ENEMIES := {
 	"bouclier": {"name": "Orc à bouclier", "hp": 110, "atk": 9, "speed": 24.0, "rate": 1.3, "coins": 9,
 		"souls": 3, "from_turn": 9, "radius": 24.0, "special": "armor",
 		"desc": "Son bouclier bloque 60 % des tirs (flèches, magie, tourelles)."},
+	# Flyers: over the field, straight to the gate. Only shooters, turrets and magic reach them.
+	"harpie": {"name": "Harpie", "hp": 40, "atk": 7, "speed": 50.0, "rate": 1.0, "coins": 6, "souls": 2, "from_turn": 7,
+		"radius": 20.0, "special": "flying", "desc": "Vole au-dessus du terrain : seuls les tireurs, les mages et les tourelles la touchent. Elle frappe la porte directement."},
+	"chauve_souris": {"name": "Chauve-souris géante", "hp": 26, "atk": 5, "speed": 72.0, "rate": 0.8, "coins": 4, "souls": 1,
+		"from_turn": 10, "radius": 18.0, "special": "flying", "faction": "undead",
+		"desc": "Vole très vite au-dessus du terrain : seuls les tireurs, les mages et les tourelles la touchent."},
+	"squelette_bouclier": {"name": "Squelette à bouclier", "hp": 40, "atk": 7, "speed": 32.0, "rate": 1.2, "coins": 7,
+		"souls": 2, "from_turn": 10, "radius": 22.0, "shield": 50, "faction": "undead",
+		"desc": "Bouclier d'os de 50 points : il absorbe les dégâts avant les PV. La magie le brise 2x plus vite."},
+	"necromancien": {"name": "Nécromancien", "hp": 45, "atk": 5, "speed": 26.0, "rate": 1.4, "coins": 10,
+		"souls": 3, "from_turn": 12, "radius": 22.0, "special": "raise", "faction": "undead",
+		"desc": "Reste en retrait. Relève 2 squelettes toutes les 7 s et donne un bouclier d'os aux morts-vivants proches. À abattre en premier !"},
 }
-const SPECIAL_ORDER := ["chaman", "bombardier", "archer_gob", "bouclier"]
+const SPECIAL_ORDER := ["chaman", "bombardier", "archer_gob", "bouclier", "harpie", "squelette_bouclier", "necromancien", "chauve_souris"]
+## Tower-only creatures (never in the gate waves).
+const TOWER_ENEMIES := {
+	"slime": {"name": "Slime", "hp": 34, "atk": 4, "speed": 32.0, "rate": 1.0, "coins": 3, "souls": 1, "radius": 22.0,
+		"special": "split", "faction": "tower", "desc": "Se divise en 2 petits slimes quand il meurt."},
+	"petit_slime": {"name": "Petit slime", "hp": 12, "atk": 2, "speed": 48.0, "rate": 0.8, "coins": 1, "souls": 0,
+		"radius": 14.0, "faction": "tower", "desc": "Petit, rapide et fragile."},
+	"homme_lezard": {"name": "Homme-lézard", "hp": 50, "atk": 7, "speed": 55.0, "rate": 0.8, "coins": 5, "souls": 1,
+		"radius": 20.0, "special": "dodge", "faction": "tower", "desc": "Agile : esquive 30 % des tirs (flèches, magie, tourelles)."},
+	"golem": {"name": "Golem", "hp": 170, "atk": 14, "speed": 16.0, "rate": 1.6, "coins": 10, "souls": 3, "radius": 34.0,
+		"special": "stone", "faction": "tower", "desc": "Peau de pierre : chaque coup perd 5 dégâts, sauf la magie."},
+}
+## Shields: magic damage breaks them this much faster.
+const SHIELD_MAGIC := 2.0
+const NECRO_SHIELD := 25.0
+
+
+static func is_undead(type: String) -> bool:
+	return enemy_def(type).get("faction", "") == "undead"
 
 ## Bosses: one arrives at the end of every tribute turn (every 5 turns), in this order, then loops stronger.
-const BOSS_ORDER := ["roi_gobelin", "alpha_loup", "chef_orc", "titan"]
+const BOSS_ORDER := ["roi_gobelin", "alpha_loup", "chef_orc", "titan", "liche"]
 const BOSSES := {
-	"roi_gobelin": {"name": "Roi Gobelin", "hp": 260, "atk": 11, "speed": 18.0, "rate": 1.4, "coins": 60,
+	"roi_gobelin": {"name": "Roi Gobelin", "hp": 200, "atk": 11, "speed": 18.0, "rate": 1.4, "coins": 60,
 		"souls": 25, "radius": 44.0, "ability": "summon", "cd": 6.0,
 		"desc": "Appelle deux gobelins en renfort toutes les 6 s."},
 	"alpha_loup": {"name": "Alpha des Loups", "hp": 560, "atk": 18, "speed": 30.0, "rate": 0.9, "coins": 90,
@@ -258,11 +299,70 @@ const BOSSES := {
 	"titan": {"name": "Ogre Titan", "hp": 1700, "atk": 40, "speed": 12.0, "rate": 2.0, "coins": 220,
 		"souls": 80, "radius": 48.0, "ability": "slam", "cd": 6.0,
 		"desc": "Frappe le sol : blesse et étourdit les défenseurs proches."},
+	"liche": {"name": "Seigneur Liche", "hp": 2300, "atk": 34, "speed": 13.0, "rate": 1.5, "coins": 300,
+		"souls": 110, "radius": 46.0, "ability": "raise", "cd": 7.0, "shield": 300, "faction": "undead",
+		"desc": "Bouclier d'os de 300 points. Relève 4 squelettes et protège tous les morts-vivants toutes les 7 s."},
+	# Tower bosses (every 5 floors).
+	"roi_slime": {"name": "Roi Slime", "hp": 520, "atk": 12, "speed": 14.0, "rate": 1.4, "coins": 80, "souls": 30,
+		"radius": 48.0, "ability": "slimes", "cd": 7.0, "special": "split", "faction": "tower",
+		"desc": "Crache 2 slimes toutes les 7 s et se divise en 3 en mourant."},
+	"chef_lezard": {"name": "Chef des lézards", "hp": 900, "atk": 20, "speed": 24.0, "rate": 0.9, "coins": 120, "souls": 45,
+		"radius": 40.0, "ability": "frenzy", "cd": 7.0, "special": "dodge", "faction": "tower",
+		"desc": "Esquive les tirs. Frénésie : tous les ennemis foncent 3 s et il appelle 2 hommes-lézards."},
+	"golem_ancien": {"name": "Golem ancien", "hp": 1800, "atk": 34, "speed": 10.0, "rate": 2.0, "coins": 180, "souls": 70,
+		"radius": 50.0, "ability": "slam", "cd": 6.0, "special": "stone", "shield": 300, "faction": "tower",
+		"desc": "Peau de pierre et bouclier de cristal. Frappe le sol : blesse et étourdit les défenseurs proches."},
+	"dragon": {"name": "Dragon", "hp": 6000, "atk": 45, "speed": 9.0, "rate": 1.8, "coins": 500, "souls": 200,
+		"radius": 60.0, "ability": "breath", "cd": 6.0, "shield": 600, "faction": "tower",
+		"desc": "Le maître de la tour. Souffle de feu sur toute une colonne : brûle les défenseurs et l'étendard."},
+}
+
+# --- The tower --------------------------------------------------------------------------------
+## 30 floors, a boss every 5. One assault per turn. The units that went up then rest for one whole
+## turn: unusable for the rest of this turn and all of the next one. Knocked out = wounded: one more turn.
+const TOWER_FLOORS := 30
+const TOWER_BOSSES := {5: "roi_slime", 10: "chef_lezard", 15: "golem_ancien", 20: "roi_slime", 25: "golem_ancien", 30: "dragon"}
+const TOWER_REST := 2    # counted down at each end of turn: back at the start of turn + 2
+const TOWER_WOUND := 3
+
+
+## Floor f is clearly harder than gate turn f: 30 % more HP, 25 % more damage, more enemies.
+static func tower_hp_mult(f: int) -> float:
+	return 1.3 * (1.0 + 0.06 * (f - 1) + 0.011 * (f - 1) * (f - 1))
+
+
+static func tower_boss_mult(f: int) -> float:
+	return 1.3 * (1.0 + 0.05 * (f - 1))
+
+
+static func tower_atk_mult(f: int) -> float:
+	return 1.25 * (1.0 + 0.08 * (f - 1))
+
+
+## Relics: what only the tower gives. Each boss floor leaves one, a permanent bonus for the whole game.
+const TOWER_RELICS := {
+	5: {"key": "gelee", "name": "Gelée royale", "desc": "+10 % de PV pour toutes tes unités.", "icon": "enemies/roi_slime"},
+	10: {"key": "oeil", "name": "Œil du chef lézard", "desc": "+5 % de chances de coup critique pour tes unités.", "icon": "enemies/chef_lezard"},
+	15: {"key": "coeur", "name": "Cœur de golem", "desc": "+100 PV max pour la porte.", "icon": "enemies/golem_ancien"},
+	20: {"key": "couronne", "name": "Couronne gluante", "desc": "+1 perle à chaque fin de tour.", "icon": "icons/pearl"},
+	25: {"key": "cristal", "name": "Cristal ancien", "desc": "Tes structures sont 30 % plus fortes.", "icon": "structures/tour_3"},
+	30: {"key": "ecaille", "name": "Écaille de dragon", "desc": "Toutes tes unités infligent +20 % de dégâts.", "icon": "enemies/dragon"},
 }
 
 
+static func relic(key: String) -> Dictionary:
+	for f in TOWER_RELICS:
+		if TOWER_RELICS[f]["key"] == key:
+			return TOWER_RELICS[f]
+	return {}
+
+
 static func enemy_def(type: String) -> Dictionary:
-	return BOSSES[type] if BOSSES.has(type) else ENEMIES[type]
+	if BOSSES.has(type):
+		return BOSSES[type]
+	if TOWER_ENEMIES.has(type):
+		return TOWER_ENEMIES[type]
+	return ENEMIES[type]
 
 
 # --- Element wheel ------------------------------------------------------------------------
@@ -301,7 +401,7 @@ static func tier_res(building: String, tier: int) -> String:
 
 # --- Elite enemies -------------------------------------------------------------------------
 ## From turn 6 some enemies are elites: tougher, worth double, with one affix.
-const ELITE_FROM_TURN := 6
+const ELITE_FROM_TURN := 7
 const ELITE_HP := 1.6
 const ELITE_AFFIXES := {
 	"enrage": {"name": "Enragé", "desc": "+40 % de dégâts et frappe 25 % plus vite.", "color": Color("#ff5a3a")},
@@ -309,13 +409,83 @@ const ELITE_AFFIXES := {
 	"rapide": {"name": "Véloce", "desc": "Avance 60 % plus vite.", "color": Color("#7fd0ff")},
 	"regen": {"name": "Régénérant", "desc": "Récupère 3 % de ses PV par seconde.", "color": Color("#6ad04a")},
 	"colosse": {"name": "Colosse", "desc": "PV doublés, mais 25 % plus lent.", "color": Color("#c8a060")},
+	"protege": {"name": "Protégé", "desc": "Bouclier magique égal à la moitié de ses PV (la magie le brise 2x plus vite).", "color": Color("#7fc8ff")},
 }
+
+
+# --- Wave events -----------------------------------------------------------------------------
+## Something that happens during one wave. They are announced in the forecast before the fight.
+## good = helps the player. "needs" = only rolled if the wave has that kind of enemy.
+const WAVE_EVENTS := {
+	"brouillard": {"name": "Brouillard", "good": false, "icon": "icons/leaves",
+		"desc": "La portée des tireurs (muraille, tourelles) est réduite de moitié."},
+	"pluie": {"name": "Pluie battante", "good": false, "icon": "icons/elem_vent",
+		"desc": "Le Feu inflige 30 % de dégâts en moins, pour tout le monde."},
+	"renforts": {"name": "Renforts ennemis", "good": false, "icon": "icons/stat_atk",
+		"desc": "Au milieu de la vague, 4 ennemis de plus arrivent."},
+	"ruee": {"name": "Ruée", "good": false, "icon": "icons/stat_spd",
+		"desc": "Les ennemis sortent deux fois plus vite."},
+	"lune": {"name": "Lune de sang", "good": false, "icon": "icons/soul", "needs": "undead",
+		"desc": "Les morts-vivants avancent et frappent 30 % plus fort."},
+	"orage": {"name": "Orage", "good": true, "icon": "icons/stat_mag",
+		"desc": "La foudre frappe un ennemi au hasard toutes les 3 s (40 dégâts, x2 sur les boucliers)."},
+	"ravitaillement": {"name": "Ravitaillement", "good": true, "icon": "icons/stat_hp",
+		"desc": "La porte récupère 20 % de ses PV au début de la vague."},
+	"benediction": {"name": "Bénédiction", "good": true, "icon": "icons/check",
+		"desc": "Tes unités infligent +25 % de dégâts pendant cette vague."},
+}
+const EVENT_FROM_TURN := 3
+
+
+static func event_chance(turn: int) -> float:
+	if turn < EVENT_FROM_TURN:
+		return 0.0
+	return minf(0.45, 0.18 + 0.02 * (turn - EVENT_FROM_TURN))
+
+
+# --- Achievements ---------------------------------------------------------------------------------
+## Goals of one game, each with a small reward. "stat" is checked by GS.check_achievements().
+const ACHIEVEMENTS := [
+	{"key": "premier_boss", "name": "Tueur de rois", "desc": "Vaincre un premier boss.", "reward": {"pearls": 2}},
+	{"key": "tour_10", "name": "Tenir bon", "desc": "Atteindre le tour 10.", "reward": {"pearls": 3}},
+	{"key": "tour_20", "name": "Forteresse imprenable", "desc": "Atteindre le tour 20.", "reward": {"pearls": 3, "souls": 60}},
+	{"key": "tribut_3", "name": "Sujet modèle", "desc": "Payer 3 tributs au roi.", "reward": {"coins": 120}},
+	{"key": "armee", "name": "Une vraie armée", "desc": "Avoir 20 unités en même temps.", "reward": {"pearls": 2}},
+	{"key": "fusion", "name": "Alchimiste", "desc": "Faire une première fusion.", "reward": {"pearls": 1}},
+	{"key": "etoiles", "name": "Trois étoiles", "desc": "Obtenir une unité à 3 étoiles.", "reward": {"pearls": 3}},
+	{"key": "niveau_max", "name": "Vétéran", "desc": "Monter une unité au niveau 10.", "reward": {"pearls": 2}},
+	{"key": "forgeron", "name": "Maître de la forge", "desc": "Fabriquer 10 objets.", "reward": {"coins": 80}},
+	{"key": "sans_perte", "name": "Aucune perte", "desc": "Gagner un combat à partir du tour 5 sans perdre d'unité.", "reward": {"souls": 40}},
+	{"key": "ville_max", "name": "Bâtisseur", "desc": "Mine, scierie et forge au niveau 3.", "reward": {"pearls": 3}},
+	{"key": "talents", "name": "Sage", "desc": "Terminer un arbre de talent.", "reward": {"pearls": 2}},
+	{"key": "tour_5", "name": "Grimpeur", "desc": "Conquérir l'étage 5 de la tour.", "reward": {"pearls": 2}},
+	{"key": "relique", "name": "Collectionneur", "desc": "Obtenir une relique de la tour.", "reward": {"souls": 30}},
+	{"key": "tour_15", "name": "Sommet en vue", "desc": "Conquérir l'étage 15 de la tour.", "reward": {"pearls": 4}},
+	{"key": "dragon", "name": "Tueur de dragon", "desc": "Vaincre le dragon au sommet de la tour.", "reward": {"pearls": 10}},
+]
+
+
+# --- Difficulty ---------------------------------------------------------------------------------
+## Chosen at the start of a game. hp/atk multiply every enemy (gate and tower), elite = extra elite chance.
+const DIFFICULTIES := {
+	"facile": {"name": "Facile", "hp": 0.65, "atk": 0.8, "elite": -0.05, "gate": 75,
+		"desc": "Pour découvrir le jeu : ennemis moins solides et porte plus résistante."},
+	"normal": {"name": "Normal", "hp": 1.0, "atk": 1.0, "elite": 0.0, "desc": "Le défi prévu : il faut utiliser toute la ville."},
+	"difficile": {"name": "Difficile", "hp": 1.3, "atk": 1.2, "elite": 0.06, "desc": "Pour les vétérans : chaque erreur se paie."},
+}
+
+
+# --- Unit fusion -----------------------------------------------------------------------------
+## Three units of the same type and the same star level merge into one with one more star.
+const MAX_STARS := 3
+const STAR_BONUS := 0.35   # +35 % PV and dégâts per star above 1
+const MERGE_COUNT := 3
 
 
 static func elite_chance(turn: int) -> float:
 	if turn < ELITE_FROM_TURN:
 		return 0.0
-	return minf(0.2, 0.03 + 0.012 * (turn - ELITE_FROM_TURN))
+	return minf(0.35, 0.03 + 0.014 * (turn - ELITE_FROM_TURN))
 
 
 # --- Boss rewards -----------------------------------------------------------------------------
@@ -328,7 +498,7 @@ const BOSS_REWARDS := {
 	"entrainement": {"name": "Entraînement", "desc": "+1 niveau pour chaque unité en défense.", "icon": "icons/stat_atk"},
 	"tresor": {"name": "Trésor du boss", "desc": "Un coffre de pièces (grandit avec les tributs).", "icon": "icons/coin"},
 	"ames": {"name": "Moisson d'âmes", "desc": "+40 âmes pour l'arbre de talent.", "icon": "icons/soul"},
-	"perles": {"name": "Perles", "desc": "+3 perles (3 tirages gratuits).", "icon": "icons/pearl"},
+	"perles": {"name": "Perles", "desc": "+3 perles (3 invocations gratuites).", "icon": "icons/pearl"},
 	"case": {"name": "Case offerte", "desc": "Ouvre gratuitement une case de la Porte (muraille ou terrain).", "icon": "icons/lock"},
 }
 

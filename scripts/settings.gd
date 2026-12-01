@@ -8,6 +8,7 @@ static var fullscreen := false
 static var music_on := true
 static var sfx_on := true
 static var tutorial_seen := false
+static var guide_each_game := true
 static var _loaded := false
 
 
@@ -24,6 +25,7 @@ static func load_settings() -> void:
 	music_on = cf.get_value("audio", "music_on", music_on)
 	sfx_on = cf.get_value("audio", "sfx_on", sfx_on)
 	tutorial_seen = cf.get_value("game", "tutorial_seen", tutorial_seen)
+	guide_each_game = cf.get_value("game", "guide_each_game", guide_each_game)
 	apply_video()
 
 
@@ -35,6 +37,7 @@ static func save() -> void:
 	cf.set_value("audio", "music_on", music_on)
 	cf.set_value("audio", "sfx_on", sfx_on)
 	cf.set_value("game", "tutorial_seen", tutorial_seen)
+	cf.set_value("game", "guide_each_game", guide_each_game)
 	cf.save(PATH)
 
 

@@ -1,82 +1,225 @@
 extends Control
-## MINE and SCIERIE: workers, veins (filons) with drop rates, upkeep and upgrade.
+## MINE and SCIERIE, each in its own place and with its own layout:
+## - MINE: inside a lit tunnel. Left, the shaft: galleries (veins) listed from the surface down.
+##   Right, the building card, the miners' crew and the upgrade.
+## - SCIERIE: a forest clearing. Top, the building, the lumberjacks and the upgrade side by side.
+##   Bottom, the plots (veins) in a row, like fields around the sawmill.
 
 var main: Control
 var building := "mine"
-var body: Control
+var root: Control
 var message := ""
+var view := {}
+var time := 0.0
 
 
 func _ready() -> void:
-	add_child(UI.background("cave" if building == "mine" else "planks"))
-	var margin := MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.offset_bottom = -90
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
-	add_child(margin)
-	body = UI.vbox(12)
-	margin.add_child(body)
+	if building == "mine":
+		view = World3D_Kit.room_view(self, "mine", Vector3(0, -5.5, 2.3), Vector3(0, 9, 1.4), 58.0, "night", 0.35)
+	else:
+		view = World3D_Kit.room_view(self, "sawmill", Vector3(0, -7.5, 3.4), Vector3(0, 7, 1.0), 55.0, "dusk", 0.6)
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.offset_left = 16
+	root.offset_right = -16
+	root.offset_top = 16
+	root.offset_bottom = -100
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
 	add_child(main.make_bottom_tabs([UI.button("< Ville", main.show_screen.bind("town"), UI.PANEL_LIGHT, 20)]))
 	GS.changed.connect(_build)
 	_build()
 
 
+func _process(delta: float) -> void:
+	time += delta
+	World3D_Kit.drift(view, time, 0.18)
+
+
 func _build() -> void:
 	if not is_inside_tree():
 		return
-	UI.clear(body)
-	var title := "MINE" if building == "mine" else "SCIERIE"
-	var lv: int = GS.levels[building]
-	var tiers: Array = Data.MINE_TIERS if building == "mine" else Data.SAW_TIERS
+	UI.clear(root)
+	if building == "mine":
+		_build_mine()
+	else:
+		_build_sawmill()
 
-	# Header: building, level stars, upkeep, and the stock of what it produces.
-	var head := UI.panel(UI.PANEL, Color.TRANSPARENT, 10)
-	var hr := UI.hbox(14)
-	head.add_child(hr)
-	hr.add_child(Art.rect(Art.tex("town/" + building), 52))
-	var t := UI.label("%s  niv. %d" % [title, lv], 26, UI.ACCENT)
-	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hr.add_child(t)
-	for i in Data.MAX_LEVEL:
-		var star := Art.rect(Art.icon("stat_mag"), 22)
-		star.modulate = Color.WHITE if i < lv else Color(0.25, 0.22, 0.2)
-		hr.add_child(star)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hr.add_child(spacer)
-	var stock := UI.hbox(12)
-	stock.add_child(UI.label("Stock :", 14, UI.TEXT_DIM))
-	for r in tiers:
-		stock.add_child(UI.icon_label(Art.resource(r), str(GS.res[r]), 17, UI.TEXT, 30))
-	hr.add_child(stock)
-	var up := UI.icon_label(Art.icon("coin"), "-%d / tour" % GS.upkeep(building), 16, UI.TEXT, 26)
-	up.tooltip_text = "Entretien : 2 pièces par ouvrier et par niveau, payé en fin de tour"
-	hr.add_child(up)
-	hr.add_child(main.help_button(building))
-	body.add_child(head)
 
+func _name() -> String:
+	return "MINE" if building == "mine" else "SCIERIE"
+
+
+func _tiers() -> Array:
+	return Data.MINE_TIERS if building == "mine" else Data.SAW_TIERS
+
+
+# --- MINE --------------------------------------------------------------------------------------
+func _build_mine() -> void:
 	var cols := UI.hbox(12)
-	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(cols)
+	cols.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(cols)
+	# The shaft: galleries from the surface down.
+	var shaft := UI.panel(UI.PANEL, Color.TRANSPARENT, 12)
+	shaft.custom_minimum_size.x = 450
+	shaft.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cols.add_child(shaft)
+	var sv := UI.vbox(6)
+	shaft.add_child(sv)
+	sv.add_child(UI.header("Le puits  -  %d/%d galeries ouvertes" % [GS.veins[building], GS.vein_cap(building)], "res/pierre"))
+	sv.add_child(UI.label("Chaque mineur creuse 2 fois par tour dans les galeries ouvertes.", 12, UI.TEXT_DIM))
+	var list := GS.vein_list(building)
+	for i in list.size():
+		sv.add_child(_gallery_row(i, list[i]))
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cols.add_child(sp)
+	var right := UI.vbox(10)
+	right.custom_minimum_size.x = 330
+	right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cols.add_child(right)
+	right.add_child(_title_card())
+	right.add_child(_crew_card("Équipe de mineurs", 5))
+	right.add_child(_upgrade_panel())
+	if message != "":
+		right.add_child(_message())
 
-	# Left column: worker slots, expected production, upgrade.
-	var left := UI.vbox(8)
-	left.custom_minimum_size.x = 330
-	cols.add_child(left)
-	var wp := UI.panel(UI.PANEL, Color.TRANSPARENT, 12)
-	var wv := UI.vbox(6)
-	wp.add_child(wv)
-	wv.add_child(UI.header("Ouvriers  %d/%d" % [GS.units_with_job(building).size(), GS.worker_cap(building)], "units/paysan"))
+
+func _gallery_row(i: int, vein: Dictionary) -> Control:
+	var open: bool = i < GS.veins[building]
+	var p := UI.panel(UI.PANEL_DARK, Color.TRANSPARENT, 8)
+	if not open:
+		p.modulate = Color(0.7, 0.68, 0.72)
+	var h := UI.hbox(8)
+	p.add_child(h)
+	var depth := UI.label("-%d" % (i + 1), 18, UI.ACCENT)
+	depth.custom_minimum_size.x = 28
+	depth.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	depth.tooltip_text = "Profondeur de la galerie"
+	depth.mouse_filter = Control.MOUSE_FILTER_PASS
+	h.add_child(depth)
+	h.add_child(Art.rect(Art.resource(vein["drops"].keys()[0]), 34))
+	var v := UI.vbox(2)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(UI.label(vein["name"], 15))
+	v.add_child(_drop_chips(vein["drops"]))
+	h.add_child(_vein_state(i))
+	return p
+
+
+# --- SCIERIE -----------------------------------------------------------------------------------
+func _build_sawmill() -> void:
+	var v := UI.vbox(10)
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.add_child(v)
+	var top := UI.hbox(12)
+	v.add_child(top)
+	var tc := _title_card()
+	tc.custom_minimum_size.x = 330
+	top.add_child(tc)
+	var cc := _crew_card("Bûcherons", 7)
+	cc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(cc)
+	var up := _upgrade_panel()
+	up.custom_minimum_size.x = 300
+	top.add_child(up)
+	if message != "":
+		v.add_child(_message())
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(sp)
+	var plots := UI.panel(UI.PANEL, Color.TRANSPARENT, 10)
+	v.add_child(plots)
+	var pv := UI.vbox(6)
+	plots.add_child(pv)
+	pv.add_child(UI.header("Les parcelles  -  %d/%d exploitées" % [GS.veins[building], GS.vein_cap(building)], "res/chene"))
+	var row := UI.hbox(8)
+	pv.add_child(row)
+	var list := GS.vein_list(building)
+	for i in list.size():
+		row.add_child(_plot_card(i, list[i]))
+
+
+func _plot_card(i: int, vein: Dictionary) -> Control:
+	var open: bool = i < GS.veins[building]
+	var p := UI.panel(UI.PANEL_DARK, Color.TRANSPARENT, 8)
+	p.custom_minimum_size = Vector2(194, 0)
+	if not open:
+		p.modulate = Color(0.7, 0.68, 0.72)
+	var v := UI.vbox(4)
+	p.add_child(v)
+	var head := UI.hbox(6)
+	head.add_child(Art.rect(Art.resource(vein["drops"].keys()[0]), 30))
+	var name := UI.label(vein["name"], 14)
+	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name.custom_minimum_size.x = 130
+	head.add_child(name)
+	v.add_child(head)
+	for k in vein["drops"]:
+		var r := UI.hbox(4)
+		r.add_child(Art.rect(Art.resource(k), 16))
+		var bar := UI.bar(vein["drops"][k], 100, Data.RES_COLORS[k], 110, 8)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(bar)
+		r.add_child(UI.label("%d %%" % vein["drops"][k], 11, UI.TEXT_DIM))
+		r.tooltip_text = "%s : %d %% des coupes" % ["Pièces" if k == "coins" else Data.RES_NAMES[k], vein["drops"][k]]
+		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		v.add_child(r)
+	v.add_child(_vein_state(i))
+	return p
+
+
+# --- Shared pieces -----------------------------------------------------------------------------
+func _title_card() -> Control:
+	var p := UI.panel(UI.PANEL, Color.TRANSPARENT, 12)
+	var v := UI.vbox(6)
+	p.add_child(v)
+	var h := UI.hbox(10)
+	h.add_child(Art.rect(Art.tex("town/" + building), 46))
+	var tv := UI.vbox(0)
+	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tv.add_child(UI.label(_name(), 26, UI.ACCENT))
+	var pips := UI.hbox(4)
+	for i in Data.MAX_LEVEL:
+		var star := Art.rect(Art.icon("star"), 16)
+		star.modulate = Color.WHITE if i < GS.levels[building] else Color(0.3, 0.28, 0.32)
+		pips.add_child(star)
+	pips.add_child(UI.label("niveau %d" % GS.levels[building], 13, UI.TEXT_DIM))
+	tv.add_child(pips)
+	h.add_child(tv)
+	h.add_child(main.help_button(building))
+	v.add_child(h)
+	var stock := UI.hbox(12)
+	for r in _tiers():
+		var il := UI.icon_label(Art.resource(r), str(GS.res[r]), 16, UI.TEXT, 26)
+		il.tooltip_text = "%s en stock" % Data.RES_NAMES[r]
+		il.mouse_filter = Control.MOUSE_FILTER_PASS
+		stock.add_child(il)
+	var upk := UI.icon_label(Art.icon("coin"), "-%d/tour" % GS.upkeep(building), 14, UI.TEXT_DIM, 20)
+	upk.tooltip_text = "Entretien : 2 pièces par ouvrier, payé à la fin du tour"
+	upk.mouse_filter = Control.MOUSE_FILTER_PASS
+	stock.add_child(upk)
+	v.add_child(stock)
+	return p
+
+
+func _crew_card(title: String, columns: int) -> Control:
+	var p := UI.panel(UI.PANEL, Color.TRANSPARENT, 12)
+	var v := UI.vbox(6)
+	p.add_child(v)
+	var crew := GS.units_with_job(building)
+	v.add_child(UI.header("%s  %d/%d" % [title, crew.size(), GS.worker_cap(building)], "units/paysan", 15))
 	var slots := GridContainer.new()
-	slots.columns = 5
+	slots.columns = columns
 	slots.add_theme_constant_override("h_separation", 4)
 	slots.add_theme_constant_override("v_separation", 4)
-	var crew := GS.units_with_job(building)
 	for i in GS.worker_cap(building):
 		if i < crew.size():
 			var b := UI.card_button(Art.unit_of(crew[i]), "", _unassign_id.bind(crew[i]["id"]), false, true, Vector2(52, 52), 40)
-			b.tooltip_text = "%s (clic : retirer)" % GS.unit_name(crew[i])
+			b.tooltip_text = "%s niv.%d\nClic : le renvoyer" % [GS.unit_name(crew[i]), GS.unit_level(crew[i])]
 			slots.add_child(b)
 		elif i == crew.size():
 			var add := UI.button("+", main.open_worker_picker.bind(building), UI.GOOD, 24, not GS.units_free().is_empty())
@@ -85,39 +228,52 @@ func _build() -> void:
 			slots.add_child(add)
 		else:
 			slots.add_child(UI.slot(null, "", "Place libre", 40))
-	wv.add_child(slots)
-	left.add_child(wp)
-
-	var pp := UI.panel(UI.PANEL_DARK, Color.TRANSPARENT, 10)
-	var pv := UI.vbox(4)
-	pp.add_child(pv)
-	pv.add_child(UI.header("Production / tour", "icons/hourglass", 15))
+	v.add_child(slots)
 	var yields := _expected()
-	var prow := UI.hbox(12)
+	var prow := UI.hbox(10)
+	prow.add_child(UI.label("Par tour :", 13, UI.TEXT_DIM))
 	if yields.is_empty():
-		prow.add_child(UI.label("Aucune : affecte un ouvrier !", 14, UI.BAD))
+		prow.add_child(UI.label("rien, affecte un ouvrier", 13, UI.BAD))
 	for k in yields:
-		prow.add_child(UI.icon_label(Art.resource(k), "%.1f" % yields[k], 15, UI.GOOD, 24))
-	pv.add_child(prow)
-	left.add_child(pp)
-	left.add_child(_upgrade_panel())
-	if message != "":
-		left.add_child(UI.label(message, 14, UI.ACCENT))
+		prow.add_child(UI.icon_label(Art.resource(k), "+%.1f" % yields[k], 14, UI.GOOD, 20))
+	v.add_child(prow)
+	return p
 
-	# Right: veins.
-	var right := UI.vbox(6)
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(right)
-	right.add_child(UI.header("Filons  %d/%d ouverts  -  max %d au niveau %d" % [GS.veins[building], 6,
-		GS.vein_cap(building), lv], "res/" + tiers[0]))
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	right.add_child(grid)
-	var list := GS.vein_list(building)
-	for i in list.size():
-		grid.add_child(_vein_card(i, list[i]))
+
+func _drop_chips(drops: Dictionary) -> HBoxContainer:
+	var h := UI.hbox(10)
+	for k in drops:
+		var il := UI.icon_label(Art.resource(k), "%d %%" % drops[k], 12, UI.TEXT_DIM, 16)
+		il.tooltip_text = "%s : %d %% des tirages" % ["Pièces" if k == "coins" else Data.RES_NAMES[k], drops[k]]
+		il.mouse_filter = Control.MOUSE_FILTER_PASS
+		h.add_child(il)
+	return h
+
+
+## Open mark, "Ouvrir" button, or why it is locked.
+func _vein_state(i: int) -> Control:
+	var n: int = GS.veins[building]
+	if i < n:
+		var ok := UI.icon_label(Art.icon("check"), "Ouverte" if building == "mine" else "Exploitée", 12, UI.GOOD, 18)
+		ok.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		return ok
+	if i == n and n < GS.vein_cap(building):
+		var price: int = Data.VEIN_OPEN_COST[n]
+		var b: Button = main.icon_button(Art.icon("coin"), "Ouvrir  %d" % price, _open_vein, 18, UI.ACCENT, 13)
+		b.disabled = GS.coins < price
+		b.custom_minimum_size = Vector2(110, 32)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		return b
+	var why := "%s niv. %d" % [_name(), GS.levels[building] + 1] if i == n else "Ouvre la précédente"
+	var l := UI.icon_label(Art.icon("lock"), why, 11, UI.BAD if i == n else UI.TEXT_DIM, 16)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return l
+
+
+func _message() -> Control:
+	var p := UI.panel(UI.PANEL_DARK, Color.TRANSPARENT, 8)
+	p.add_child(UI.label(message, 14, UI.ACCENT))
+	return p
 
 
 ## Average yield per turn with the current workers and open veins.
@@ -134,78 +290,33 @@ func _expected() -> Dictionary:
 	return out
 
 
-func _vein_card(i: int, vein: Dictionary) -> Control:
-	var open: bool = i < GS.veins[building]
-	var p := UI.panel(UI.PANEL_DARK if open else UI.PANEL, Color.TRANSPARENT, 10)
-	p.custom_minimum_size = Vector2(286, 0)
-	if not open:
-		p.modulate = Color(0.75, 0.72, 0.7)
-	var v := UI.vbox(3)
-	p.add_child(v)
-	var main_res: String = vein["drops"].keys()[0]
-	var head := UI.hbox(6)
-	head.add_child(Art.rect(Art.resource(main_res), 30))
-	var hv := UI.vbox(-2)
-	hv.add_child(UI.label("Filon %d" % (i + 1), 11, UI.TEXT_DIM))
-	hv.add_child(UI.label(vein["name"], 15, UI.TEXT))
-	head.add_child(hv)
-	if open:
-		var s := Control.new()
-		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(s)
-		head.add_child(Art.rect(Art.icon("check"), 20))
-	v.add_child(head)
-	# Drop rates are always shown (doc page 9).
-	for k in vein["drops"]:
-		var row := UI.hbox(6)
-		row.add_child(Art.rect(Art.resource(k), 18))
-		var name_l := UI.label("Pièces" if k == "coins" else Data.RES_NAMES[k], 12, UI.TEXT_DIM)
-		name_l.custom_minimum_size.x = 80
-		row.add_child(name_l)
-		var bar := UI.bar(vein["drops"][k], 100, Data.RES_COLORS[k], 100, 10)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(bar)
-		row.add_child(UI.label("%d %%" % vein["drops"][k], 12))
-		v.add_child(row)
-	if not open:
-		var n: int = GS.veins[building]
-		if i == n and n < GS.vein_cap(building):
-			var price: int = Data.VEIN_OPEN_COST[n]
-			var b: Button = main.icon_button(Art.icon("coin"), "Ouvrir : %d" % price, _open_vein, 20, UI.ACCENT, 14)
-			b.disabled = GS.coins < price
-			b.custom_minimum_size.y = 34
-			v.add_child(b)
-		elif i == n:
-			v.add_child(UI.icon_label(Art.icon("lock"), "%s niveau %d requis" % ["MINE" if building == "mine" else "SCIERIE",
-				GS.levels[building] + 1], 12, UI.BAD, 18))
-		else:
-			v.add_child(UI.icon_label(Art.icon("lock"), "Ouvre d'abord le filon précédent", 12, UI.TEXT_DIM, 18))
-	return p
-
 func _upgrade_panel() -> Control:
-	var p := UI.panel(UI.PANEL)
-	var v := UI.vbox(6)
+	var p := UI.panel(UI.PANEL, Color.TRANSPARENT, 12)
+	var v := UI.vbox(5)
 	p.add_child(v)
 	var info := GS.upgrade_info(building)
 	if info.is_empty():
-		v.add_child(UI.label("Niveau maximum atteint", 18, UI.GOOD))
+		v.add_child(UI.header("Amélioration", "icons/star", 15))
+		v.add_child(UI.label("Niveau maximum atteint", 15, UI.GOOD))
 		return p
-	v.add_child(UI.header("Niveau %d" % (GS.levels[building] + 1), "icons/stat_mag"))
+	v.add_child(UI.header("Passer au niveau %d" % (GS.levels[building] + 1), "icons/star", 15))
 	if info["item"] != "":
 		var has: bool = GS.has_unique(info["item"])
-		v.add_child(UI.icon_label(Art.tex("items/" + info["item"]), "%s (FORGE)" % Data.UNIQUE_ITEMS[info["item"]]["name"],
-			14, UI.GOOD if has else UI.BAD, 22))
+		v.add_child(UI.icon_label(Art.tex("items/" + info["item"]), "%s (fabriqué à la FORGE)" % Data.UNIQUE_ITEMS[info["item"]]["name"],
+			13, UI.GOOD if has else UI.BAD, 20))
 	for b in info["needs"]:
 		var ok: bool = GS.levels[b] >= info["needs"][b]
-		v.add_child(UI.icon_label(Art.tex("town/" + b), "%s niveau %d" % [b.to_upper(), info["needs"][b]], 14,
-			UI.GOOD if ok else UI.BAD, 22))
+		v.add_child(UI.icon_label(Art.tex("town/" + b), "%s niveau %d" % [b.to_upper(), info["needs"][b]], 13,
+			UI.GOOD if ok else UI.BAD, 20))
+	var cost := UI.hbox(10)
 	for r in info["res"]:
 		var ok2: bool = GS.res[r] >= info["res"][r]
-		v.add_child(UI.icon_label(Art.resource(r), "%s : %d/%d" % [Data.RES_NAMES[r], GS.res[r], info["res"][r]],
-			14, UI.GOOD if ok2 else UI.BAD, 22))
-	var okc: bool = GS.coins >= info["coins"]
-	v.add_child(UI.icon_label(Art.icon("coin"), "Pièces : %d/%d" % [GS.coins, info["coins"]], 14,
-		UI.GOOD if okc else UI.BAD, 22))
+		var il := UI.icon_label(Art.resource(r), "%d/%d" % [GS.res[r], info["res"][r]], 13, UI.GOOD if ok2 else UI.BAD, 20)
+		il.tooltip_text = Data.RES_NAMES[r]
+		cost.add_child(il)
+	cost.add_child(UI.icon_label(Art.icon("coin"), "%d/%d" % [GS.coins, info["coins"]], 13,
+		UI.GOOD if GS.coins >= info["coins"] else UI.BAD, 20))
+	v.add_child(cost)
 	v.add_child(UI.button("Améliorer", _upgrade, UI.ACCENT, 16, GS.upgrade_missing(building).is_empty()))
 	return p
 
@@ -234,7 +345,7 @@ func _open_vein() -> void:
 	if ok:
 		Sfx.play("pickaxe" if building == "mine" else "hit")
 		Sfx.play("coin", -6.0)
-	message = "Nouveau filon ouvert !" if ok else ""
+	message = ("Nouvelle galerie ouverte !" if building == "mine" else "Nouvelle parcelle exploitée !") if ok else ""
 	_build()
 
 

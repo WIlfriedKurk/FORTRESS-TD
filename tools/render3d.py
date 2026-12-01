@@ -19,6 +19,7 @@ WHAT = args[1] if len(args) > 1 else "all"
 OUT = os.path.join(ROOT, "assets", "sprites3d")
 os.makedirs(OUT, exist_ok=True)
 META_PATH = os.path.join(OUT, "meta.json")
+ONLY = []
 META = json.load(open(META_PATH)) if os.path.exists(META_PATH) else {}
 
 ELEMENT_COLORS = {"feu": "#d8402a", "vent": "#3a8ae0", "bois": "#3aa040"}
@@ -387,6 +388,10 @@ def do_export_chars():
     specs.append(("alpha_loup", wolf, {"scale": 1.7, "fur": "#4a4658", "fur2": "#2e2a3a"}, "wolf"))
     specs.append(("villager", humanoid, dict(skin=SKIN, shirt="#c8402e", hat="straw", weapon=None, scale=0.9,
                                              shirt_accent=True, hair="#6b3e1f"), "humanoid"))
+    for name, spec in list(UNDEAD.items()) + list(UNDEAD_BOSSES.items()):
+        specs.append((name, humanoid, spec, "humanoid"))
+    if ONLY:
+        specs = [x for x in specs if x[0] in ONLY]
     for name, fn, spec, kind in specs:
         clear_all()
         r = fn(spec)
@@ -396,10 +401,26 @@ def do_export_chars():
         export_glb(os.path.join(out, "chars", name + ".glb"))
         META.setdefault("models", {})[name] = {"kind": kind, "scale": spec.get("scale", 1.0)}
     BEVEL["on"] = False
+    if ONLY:
+        return
     for kind in ("barricade", "tour", "soin"):
         clear_all()
         structure_model(kind)
         export_glb(os.path.join(out, "structures", kind + ".glb"))
+
+
+def do_undead():
+    """Only the undead: sprites (icons) and the glb models used in battle."""
+    sc = reset_scene()
+    freestyle(sc, 1.0)
+    for name, spec in UNDEAD.items():
+        render_character(name, humanoid, spec, "humanoid", 54, 54 / 28.0, 0.62, [("walk", 4), (spec["attack"], 3)], -20, "enemies")
+    for name, spec in UNDEAD_BOSSES.items():
+        render_character(name, humanoid, spec, "humanoid", 88, 88 / 28.0, 1.0, [("walk", 4), ("atk", 3)], -20, "enemies")
+    ONLY.extend(list(UNDEAD.keys()) + list(UNDEAD_BOSSES.keys()))
+    EXPORT["on"] = True
+    do_export_chars()
+    EXPORT["on"] = False
 
 
 def render(path):
@@ -457,6 +478,16 @@ def humanoid(spec):
     tw = 0.44 * w
     body_m = acc_m if spec.get("shirt_accent") else shirt
     box("chest", (tw, 0.28, 0.5), (0, 0, 0.25), body_m, torso)
+    if spec.get("skeleton"):
+        # Ribs: dark gaps across the bony chest, plus a spine.
+        gap = mat("#2a2028")
+        for i in range(3):
+            box("rib_gap", (tw * 0.8, 0.02, 0.035), (0, -0.145, 0.16 + i * 0.1), gap, torso)
+        box("sternum", (0.05, 0.025, 0.32), (0, -0.15, 0.27), mat(spec["skin"]), torso)
+    if spec.get("collar"):
+        box("collar", (tw + 0.16, 0.06, 0.34), (0, 0.13, 0.62), acc_m, torso, rot=(math.radians(-14), 0, 0))
+        for x in (-1, 1):
+            box("collar_side", (0.06, 0.2, 0.3), (x * (tw / 2 + 0.06), 0.04, 0.6), acc_m, torso)
     if spec.get("belly"):
         ball("belly", 0.3 * w, (0, -0.06, 0.18), body_m, torso, scale=(1.0, 0.9, 0.85))
     if spec.get("tabard"):
@@ -520,6 +551,13 @@ def humanoid(spec):
     if spec.get("ears"):
         for x in (-1, 1):
             cone("ear", 0.07, 0.3, (x * 0.27 * hs, 0, 0.24), skin, head, rot=(0, math.radians(90 * x), 0), verts=6)
+    if spec.get("fangs"):
+        for x in (-0.04, 0.04):
+            cone("fang", 0.025, 0.07, (x, eye_y - 0.012, 0.055), mat("#f4f0e6"), head, rot=(math.radians(180), 0, 0), verts=4)
+    if spec.get("skeleton"):
+        box("jaw", (0.3 * hs, 0.06, 0.06), (0, eye_y + 0.01, 0.04), mat(spec["skin"]), head)
+        for i in range(4):
+            box("tooth", (0.03, 0.02, 0.04), ((i - 1.5) * 0.06, eye_y - 0.012, 0.08), mat("#f4f0e6"), head)
     if spec.get("tusks"):
         for x in (-0.07, 0.07):
             cone("tusk", 0.03, 0.1, (x, eye_y - 0.01, 0.07), mat("#f4f0e6"), head, verts=5)
@@ -781,6 +819,22 @@ ENEMIES = {
                        scale=0.82, attack="shoot", glow_eyes=True),
     "bouclier": dict(skin="#4a6a30", shirt="#3a1a18", tusks=True, weapon="axe", offhand="bigshield", armor="#3e4450",
                      scale=1.1, width=1.1, attack="atk", glow_eyes=True, hat="helmet"),
+}
+UNDEAD = {
+    "squelette": dict(skin="#e6dfcc", shirt="#e6dfcc", pants="#4a4048", boots="#3a3038", skeleton=True, weapon="sword",
+                      glow_eyes=True, scale=0.95, attack="atk", belt_col="#5a4a3a", angry=True, nose="#c8c0a8"),
+    "squelette_bouclier": dict(skin="#e6dfcc", shirt="#e6dfcc", pants="#4a4048", boots="#3a3038", skeleton=True,
+                               weapon="sword", offhand="shield", hat="helmet", glow_eyes=True, scale=1.0, attack="atk",
+                               belt_col="#5a4a3a"),
+    "vampire": dict(skin="#e0d4dc", shirt="#2a1020", pants="#1a1018", boots="#120a10", cape=True, collar=True, fangs=True,
+                    glow_eyes=True, hair="#1a1418", weapon="dagger", scale=1.05, attack="atk", angry=True, gloves="#2a1020",
+                    nose="#d0b8c4"),
+    "necromancien": dict(skin="#a8b098", shirt="#1e1a24", pants="#16121a", robe=True, hat="hood", weapon="skullstaff",
+                         glow_eyes=True, sleeve_accent=True, attack="shoot", scale=1.0, angry=True, nose="#98a088"),
+}
+UNDEAD_BOSSES = {
+    "liche": dict(skin="#e6dfcc", shirt="#2a2040", pants="#1a1428", skeleton=True, robe=True, cape=True, hat="crown",
+                  weapon="orbstaff", glow_eyes=True, scale=1.6, attack="atk", mantle=True, nose="#c8c0a8"),
 }
 BOSSES = {
     "roi_gobelin": dict(skin=GOB, shirt="#c8402e", round_head=True, ears=True, weapon="scepter", hat="crown",
@@ -1083,8 +1137,9 @@ def do_town():
                     o.matrix_world = mw
         export_glb(os.path.join(ROOT, "assets", "models", "town.glb"))
         META["town3d"] = {
-            "paths": [[[-11.5, 2.4], [12.0, 2.4]], [[0, -8.0], [0, 3.6]],
-                      [[-3.0, -3.0], [3.0, -3.0], [3.0, -0.1], [-3.0, -0.1]], [[-8.6, -2.1], [-1.2, -2.1]],
+            "paths": [[[-11.5, 2.4], [12.0, 2.4]],
+                      [[0, -8.0], [0, -3.0], [-1.15, -2.4], [-1.15, -0.5], [0, 0.3], [0, 3.6], [0, 0.3], [-1.15, -0.5], [-1.15, -2.4], [0, -3.0]],
+                      [[-3.7, -3.2], [3.7, -3.2], [3.7, 0.35], [-3.7, 0.35]], [[-8.6, -2.3], [-1.3, -2.3]],
                       [[12.0, 2.4], [-11.5, 2.4]]],
             "smoke": [-8.0, -3.4, 3.3], "camera": {"tilt": 45, "ortho": 32.0, "target": [0, 1.6, 0]}}
         return
@@ -1263,6 +1318,8 @@ if __name__ == "__main__":
             print("objects", kind, len(bpy.data.objects))
             export_glb(os.path.join(ROOT, "assets", "models", "structures", kind + ".glb"))
             print("exported", kind, os.path.exists(os.path.join(ROOT, "assets", "models", "structures", kind + ".glb")))
+    if WHAT == "undead":
+        do_undead()
     if WHAT == "export":
         EXPORT["on"] = True
         do_export_chars()

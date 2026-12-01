@@ -1,5 +1,6 @@
 extends Control
-## ARBRE DE TALENT drawn as a real tree: the gate is the root, branches grow toward the unit
+## ARBRE DE TALENT. The tree itself is a 3D scene (TalentTree3D, behind); the medallions, cards and
+## effects are drawn on top, following the 3D anchors. Originally: ARBRE DE TALENT drawn as a real tree: the gate is the root, branches grow toward the unit
 ## and element talents, and two exclusive "voies" (keystones) sit on the roots: pick only one.
 ## Hover a medallion for a quick card, click to see it on the right, double-click to buy.
 ## Buying is juicy: souls fly into the medallion, it pops, sparks burst and the branch lights up.
@@ -23,6 +24,7 @@ var pops := {}            # key -> time left of the "pop" scale
 var glows := {}           # key -> time left of the lit branch
 var rings: Array = []     # {pos, t, col}
 var floats: Array = []    # {pos, text, t, col}
+var tree3d: TalentTree3D
 
 
 func _ready() -> void:
@@ -30,6 +32,10 @@ func _ready() -> void:
 		selected = nodes[0]["key"]
 	custom_minimum_size = Vector2(1248, TREE_H)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	tree3d = TalentTree3D.new()
+	tree3d.show_behind_parent = true
+	add_child(tree3d)
+	tree3d.setup(nodes, Vector2i(int(TREE_W), int(TREE_H)))
 	GS.changed.connect(_on_changed)
 	_build_info()
 
@@ -37,11 +43,15 @@ func _ready() -> void:
 func _on_changed() -> void:
 	if is_inside_tree():
 		_build_info()
+		if tree3d:
+			tree3d.refresh(glows)
 		queue_redraw()
 
 
 func _process(delta: float) -> void:
 	time += delta
+	if tree3d:
+		tree3d.step(delta, glows)
 	for k in pops.keys():
 		pops[k] -= delta
 		if pops[k] <= 0.0:
@@ -50,6 +60,8 @@ func _process(delta: float) -> void:
 		glows[k] -= delta
 		if glows[k] <= 0.0:
 			glows.erase(k)
+			if tree3d:
+				tree3d.refresh(glows)
 	for s in sparks:
 		s["t"] += delta
 		s["vel"].y += 260.0 * delta
@@ -71,6 +83,8 @@ func _process(delta: float) -> void:
 
 
 func node_pos(n: Dictionary) -> Vector2:
+	if tree3d and tree3d.cam:
+		return tree3d.anchor_screen(n["key"])
 	var p: Vector2 = n["pos"]
 	return Vector2(40 + p.x * (TREE_W - 80), 30 + p.y * (TREE_H - 70)).round()
 
@@ -110,43 +124,6 @@ func _gui_input(event: InputEvent) -> void:
 
 # --- Drawing ----------------------------------------------------------------------------------
 func _draw() -> void:
-	# Ground with roots under the gate.
-	var ground := Rect2(0, TREE_H - 44, TREE_W, 44)
-	draw_rect(ground, Color("#3e6a34"))
-	draw_rect(Rect2(0, TREE_H - 44, TREE_W, 8), Color("#5a8a46"))
-	for i in 40:
-		draw_rect(Rect2(i * 23 % int(TREE_W), TREE_H - 40 + (i * 7) % 30, 8, 4), Color("#335a2c"))
-	var root := node_pos(nodes[0])
-	for dx in [-90, -50, 50, 90]:
-		_branch(root + Vector2(0, 20), root + Vector2(dx, 64), 12.0, false, 0.0)
-	# Branches first (parent -> child), thicker near the trunk.
-	for n in nodes:
-		if n["parent"] == "":
-			continue
-		var parent := Data.talent_node(n["parent"])
-		var active := GS.talent_level(n["key"]) > 0
-		var trunk: bool = parent["parent"] == "" and absf(n["pos"].x - parent["pos"].x) < 0.02
-		var width := 26.0 if trunk else (16.0 if parent["parent"] == "" else 11.0)
-		if n.has("group"):
-			width = 14.0
-		_branch(node_pos(parent), node_pos(n), width, active, glows.get(n["key"], 0.0))
-	# Foliage behind the upper medallions.
-	var leaves := Art.icon("leaves")
-	var small := Art.icon("leaves_small")
-	for n in nodes:
-		var pos := node_pos(n)
-		if n["pos"].y < 0.6:
-			var sway := sin(time * 1.3 + pos.x * 0.05) * 1.5
-			Art.draw(self, leaves, pos + Vector2(sway, -6), 4.0, Color(1, 1, 1, 0.95))
-	for spot in [Vector2(0.5, 0.1), Vector2(0.3, 0.08), Vector2(0.7, 0.08), Vector2(0.16, 0.32), Vector2(0.84, 0.32),
-			Vector2(0.5, 0.36)]:
-		Art.draw(self, small, Vector2(40 + spot.x * (TREE_W - 80), 30 + spot.y * (TREE_H - 70)).round(), 4.0)
-	# Fireflies drifting in the canopy.
-	for i in 14:
-		var fx := fmod(i * 97.0 + time * (8.0 + i % 5), TREE_W)
-		var fy := 60.0 + fmod(i * 53.0, 300.0) + sin(time * 1.7 + i) * 12.0
-		var a := 0.35 + 0.35 * sin(time * 3.0 + i * 1.7)
-		draw_rect(Rect2(Vector2(fx, fy).snapped(Vector2(2, 2)), Vector2(4, 4)), Color(0.9, 1.0, 0.5, a))
 	# Medallions.
 	for n in nodes:
 		if n.has("group"):
@@ -359,9 +336,9 @@ func _effect(key: String, lv: int) -> String:
 		"or":
 			return "+%d %% pièces" % (10 * lv)
 		"ames":
-			return "+%d %% âmes" % (10 * lv)
+			return "+%d %% âmes" % (5 * lv)
 		"perle_luck":
-			return "%d %% de chance de perle" % (4 + 2 * lv)
+			return "%d %% de chance de perle" % (4 + lv)
 		"prod_mine", "prod_scierie":
 			return "+%d tirage(s) par tour" % lv
 		"forge_eco":
@@ -399,7 +376,7 @@ func _effect(key: String, lv: int) -> String:
 		"voie_bastion":
 			return "porte +2 PV/s, structures +50 %"
 		"voie_marchand":
-			return "+25 % pièces, gacha -15 %"
+			return "+25 % pièces, invocations -15 %"
 		"voie_ames":
 			return "+35 % âmes, +2 perles par boss"
 	if key.begins_with("for_"):
@@ -450,6 +427,17 @@ func _build_info() -> void:
 		var b := UI.button("Améliorer", _buy, UI.ACCENT, 18, GS.souls >= cost)
 		b.custom_minimum_size = Vector2(290, 46)
 		v.add_child(b)
+	# Whole tree done: the souls keep a use.
+	if GS.tree_complete(nodes):
+		v.add_child(UI.divider())
+		v.add_child(UI.icon_label(Art.icon("star"), "Arbre terminé !", 17, UI.ACCENT, 22))
+		var ol := UI.label("Offre tes âmes en trop aux esprits : %d âmes = 1 perle (une invocation)." % GS.OFFERING_SOULS, 13, UI.TEXT)
+		ol.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ol.custom_minimum_size.x = 290
+		v.add_child(ol)
+		var ob := UI.button("Offrande : -%d âmes, +1 perle" % GS.OFFERING_SOULS, _offer, UI.GOOD, 15, GS.souls >= GS.OFFERING_SOULS)
+		ob.custom_minimum_size = Vector2(290, 40)
+		v.add_child(ob)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(spacer)
@@ -463,6 +451,14 @@ func _build_info() -> void:
 		rb.tooltip_text = "Rend toutes les âmes investies dans cet arbre pour essayer d'autres choix."
 		v.add_child(rb)
 	v.add_child(UI.label("Survol : aperçu  |  Double-clic : acheter\nLosange : VOIE, une seule des deux", 12, UI.TEXT_DIM))
+
+
+func _offer() -> void:
+	if GS.soul_offering():
+		Sfx.play("rare")
+		_burst(Vector2(TREE_W + 160, 40), Color("#f0e0f8"), 14, 160.0)
+	else:
+		Sfx.play("error")
 
 
 func _buy() -> void:
